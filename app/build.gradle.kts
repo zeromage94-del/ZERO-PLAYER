@@ -50,7 +50,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-    applicationId = "re.muwmix.yumaplayer"
+    applicationId = "com.zeromage.zeroplayer"
         minSdk = 26
         targetSdk = 37
         versionCode = 9
