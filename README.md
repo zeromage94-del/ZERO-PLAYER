@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="assets/yuma_logo.png" width="240" height="240" alt="YumaPlayer Icon" style="border-radius: 28px; box-shadow: 0 8px 24px rgba(0,0,0,0.3);" />
+<img src="assets/zero_player_icon.png" width="240" height="240" alt="Zero Player Icon" style="border-radius: 28px; box-shadow: 0 8px 24px rgba(0,0,0,0.3);" />
 
-  <h1>YumaPlayer (Yuma)</h1>
+  <h1>Zero Player</h1>
+
+  <p><em>Baseado no <a href="https://github.com/MuwMx/YumaPlayer">YumaPlayer</a> de MuwMx, distribuído sob a licença GPL-3.0.</em></p>
 
   <p>
     <strong>A hybrid music client for Android focused on usability, clean aesthetics, and audiophile-grade sound.</strong><br>

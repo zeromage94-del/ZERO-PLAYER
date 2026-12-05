@@ -147,10 +147,10 @@ internal fun DownloadTabs(
                     ) {
                         Icon(
                             painter = painterResource(
-                                if (tab == DownloadLibraryTab.DOWNLOADED) {
-                                    R.drawable.offline
-                                } else {
-                                    R.drawable.download
+                                when (tab) {
+                                    DownloadLibraryTab.DOWNLOADED -> R.drawable.offline
+                                    DownloadLibraryTab.PROGRESS -> R.drawable.download
+                                    DownloadLibraryTab.TIDAL -> R.drawable.queue_music
                                 },
                             ),
                             contentDescription = null,
@@ -160,10 +160,10 @@ internal fun DownloadTabs(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = stringResource(
-                                if (tab == DownloadLibraryTab.DOWNLOADED) {
-                                    R.string.filter_downloaded
-                                } else {
-                                    R.string.download_in_progress
+                                when (tab) {
+                                    DownloadLibraryTab.DOWNLOADED -> R.string.filter_downloaded
+                                    DownloadLibraryTab.PROGRESS -> R.string.download_in_progress
+                                    DownloadLibraryTab.TIDAL -> R.string.tidal_convert_tab
                                 },
                             ),
                             style = MaterialTheme.typography.labelLarge,

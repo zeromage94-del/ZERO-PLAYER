@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zero Player: Z dourado com anéis de luz -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M54,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="31">
+                <item android:offset="0" android:color="#55F2C75C"/>
+                <item android:offset="0.55" android:color="#22C98B2B"/>
+                <item android:offset="1" android:color="#00000000"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M54,54m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0"
+        android:strokeWidth="1.2" android:strokeColor="#B3F2C75C" android:fillColor="#00000000"/>
+    <path android:pathData="M54,54m-25.5,0a25.5,25.5 0,1 1,51 0a25.5,25.5 0,1 1,-51 0"
+        android:strokeWidth="0.6" android:strokeColor="#59F2C75C" android:fillColor="#00000000"/>
+    <path android:pathData="M39.6,37.2 L70,37.2 L70,42.4 L48.8,65.6 L68.4,65.6 L68.4,70.8 L38,70.8 L38,65.6 L59.2,42.4 L41.2,42.4 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="38" android:startY="37" android:endX="70" android:endY="71">
+                <item android:offset="0" android:color="#FFFFF1C1"/>
+                <item android:offset="0.45" android:color="#FFF2C75C"/>
+                <item android:offset="0.8" android:color="#FFC98B2B"/>
+                <item android:offset="1" android:color="#FF8A5A16"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

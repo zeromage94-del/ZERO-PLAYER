@@ -50,7 +50,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-    applicationId = "re.muwmix.yumaplayer"
+    applicationId = "com.zeromage.zeroplayer"
         minSdk = 26
         targetSdk = 37
         versionCode = 9
@@ -393,6 +393,7 @@ implementation(libs.androidx.foundation.layout)
     implementation(project(":canvas"))
     implementation(project(":shazamkit"))
     implementation(project(":spotifycore"))
+    implementation(project(":tidalsync"))
     implementation(project(":moriextractor"))
     implementation(project(":morideobfuscator"))
     implementation(project(":morideobfuscator-quickjs"))
