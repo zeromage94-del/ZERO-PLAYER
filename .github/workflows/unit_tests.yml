@@ -35,7 +35,7 @@ jobs:
             :app:testGmsMobileUniversalDebugUnitTest \
             :designsystem:test :addons:test :canvas:test \
             :core:audio-dsp:test :core:innertube:test \
-            :spotifycore:test :flaccore:test
+            :spotifycore:test :flaccore:test :tidalsync:test
 
       - name: Upload test reports
         if: always()

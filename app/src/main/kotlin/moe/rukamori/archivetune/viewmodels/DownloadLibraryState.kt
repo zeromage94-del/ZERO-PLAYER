@@ -17,6 +17,9 @@ import moe.rukamori.archivetune.models.MediaMetadata
 enum class DownloadLibraryTab {
     DOWNLOADED,
     PROGRESS,
+
+    /** Conversão Spotify -> TIDAL por ISRC (API oficial do TIDAL). */
+    TIDAL,
 }
 
 enum class DownloadLibrarySortField {

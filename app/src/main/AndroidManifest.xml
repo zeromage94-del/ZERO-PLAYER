@@ -387,6 +387,24 @@
                 <data android:scheme="${discordRedirectScheme}" />
             </intent-filter>
         </activity>
+
+        <!-- Retorno do login oficial do TIDAL (OAuth 2.1 + PKCE) -->
+        <activity
+            android:name=".tidal.TidalAuthCallbackActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.ArchiveTune">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="tidal-auth"
+                    android:scheme="zeroplayer" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>
