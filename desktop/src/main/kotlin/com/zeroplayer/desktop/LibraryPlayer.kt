@@ -11,6 +11,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.zeroplayer.tidalsync.LibraryDedup
+import com.zeroplayer.tidalsync.LocalFile
 import java.io.File
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioInputStream
@@ -46,6 +47,28 @@ class LibraryPlayer(
 
     init {
         if (folder.isNotBlank()) scan(folder)
+    }
+
+    /** Fila de reprodução; vazia = segue a ordem da biblioteca. */
+    var queue by mutableStateOf<List<LocalTrack>>(emptyList())
+
+    /** Últimas músicas tocadas (mais recente primeiro), guardadas entre execuções. */
+    var history by mutableStateOf(store.history())
+
+    fun localFiles(): List<LocalFile> =
+        tracks.map { t ->
+            val (artist, title) = LibraryDedup.splitFileName(t.title)
+            LocalFile(t.file.absolutePath, artist.ifBlank { t.folder }, title, t.file.extension)
+        }
+
+    fun playQueue(files: List<LocalFile>) {
+        val byPath = tracks.associateBy { it.file.absolutePath }
+        queue = files.mapNotNull { byPath[it.path] }
+        queue.firstOrNull()?.let(::play)
+    }
+
+    fun clearQueue() {
+        queue = emptyList()
     }
 
     var duplicates by mutableStateOf<List<LibraryDedup.Group>>(emptyList())
@@ -106,6 +129,8 @@ class LibraryPlayer(
         stopInternal()
         current = track
         message = null
+        history = (listOf(track.file.absolutePath) + history.filter { it != track.file.absolutePath }).take(200)
+        store.saveHistory(history)
         playJob =
             scope.launch(Dispatchers.IO) {
                 runCatching {
@@ -158,13 +183,13 @@ class LibraryPlayer(
     }
 
     fun next() {
-        val list = visible()
+        val list = queue.ifEmpty { visible() }
         val index = list.indexOfFirst { it == current }
         list.getOrNull(index + 1)?.let(::play)
     }
 
     fun previous() {
-        val list = visible()
+        val list = queue.ifEmpty { visible() }
         val index = list.indexOfFirst { it == current }
         list.getOrNull(index - 1)?.let(::play)
     }

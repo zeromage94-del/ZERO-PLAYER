@@ -4,6 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.zeroplayer.tidalsync.ConversionProgress
+import com.zeroplayer.tidalsync.FileNames
+import com.zeroplayer.tidalsync.LocalFile
+import com.zeroplayer.tidalsync.LocalMatch
+import com.zeroplayer.tidalsync.LocalMatcher
 import com.zeroplayer.tidalsync.MatchStatus
 import com.zeroplayer.tidalsync.OkHttpTransport
 import com.zeroplayer.tidalsync.PlaylistConverter
@@ -30,6 +34,8 @@ enum class Phase { IDLE, LOADING, SOURCE_READY, MATCHING, REVIEW, CREATING, DONE
 /** Conversão Spotify -> playlist na conta TIDAL do usuário (API oficial). Mesma lógica do app Android. */
 class ConvertController(
     private val store: DesktopStore = DesktopStore(),
+    private val localFiles: () -> List<LocalFile> = { emptyList() },
+    private val libraryFolder: () -> String = { "" },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val transport = OkHttpTransport()
@@ -130,6 +136,33 @@ class ConvertController(
                     "${result.count { it.status == MatchStatus.NOT_FOUND }} não encontradas",
             )
         }
+    }
+
+    var localMatches by mutableStateOf<List<LocalMatch>>(emptyList())
+
+    /** Confere quais faixas da playlist já existem como arquivos no computador. */
+    fun checkLocal() {
+        val files = localFiles()
+        if (files.isEmpty()) {
+            errorMessage = "Escolha primeiro a pasta da biblioteca na aba Biblioteca."
+            return
+        }
+        localMatches = LocalMatcher.match(sourceTracks, files)
+        log("Biblioteca local: ${localMatches.count { it.file != null }} de ${localMatches.size} já estão no computador")
+    }
+
+    /** Grava um .m3u8 com os arquivos encontrados, na pasta da biblioteca. Devolve o caminho. */
+    fun exportM3u8(): String? {
+        val found = localMatches.count { it.file != null }
+        val dir = libraryFolder()
+        if (found == 0 || dir.isBlank()) {
+            errorMessage = "Nenhuma faixa local para exportar."
+            return null
+        }
+        val target = java.io.File(dir, FileNames.sanitize(playlistName.ifBlank { sourceName }) + ".m3u8")
+        target.writeText(LocalMatcher.m3u8(playlistName.ifBlank { sourceName }, localMatches), Charsets.UTF_8)
+        log("Playlist salva em ${target.name} ($found faixas)")
+        return target.absolutePath
     }
 
     fun toggle(position: Int) {

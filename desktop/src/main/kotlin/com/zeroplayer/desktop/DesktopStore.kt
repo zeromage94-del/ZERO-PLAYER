@@ -53,6 +53,17 @@ class DesktopStore(
             save()
         }
 
+    private val historyFile = File(file.parentFile, "history.txt")
+
+    fun history(): List<String> = runCatching { if (historyFile.exists()) historyFile.readLines().filter { it.isNotBlank() } else emptyList() }.getOrDefault(emptyList())
+
+    fun saveHistory(paths: List<String>) {
+        runCatching {
+            historyFile.parentFile.mkdirs()
+            historyFile.writeText(paths.joinToString("\n"))
+        }
+    }
+
     private fun save() {
         runCatching {
             file.parentFile.mkdirs()

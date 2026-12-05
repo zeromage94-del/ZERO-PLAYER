@@ -60,15 +60,15 @@ fun main() =
         Window(onCloseRequest = ::exitApplication, title = "Zero Player") {
             MaterialTheme(colorScheme = ZeroColors) {
                 val store = remember { DesktopStore() }
-                val convert = remember { ConvertController(store) }
                 val library = remember { LibraryPlayer(store) }
+                val convert = remember { ConvertController(store, library::localFiles, { library.folder }) }
                 var tab by remember { mutableIntStateOf(0) }
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     TabRow(selectedTabIndex = tab) {
                         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Biblioteca") })
                         Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Spotify → TIDAL") })
                     }
-                    if (tab == 0) LibraryScreen(library) else ConvertScreen(convert)
+                    if (tab == 0) LibraryScreen(library) else ConvertScreen(convert, library)
                 }
             }
         }
@@ -79,7 +79,7 @@ private fun openLink(url: String) {
 }
 
 @Composable
-private fun ConvertScreen(c: ConvertController) {
+private fun ConvertScreen(c: ConvertController, library: LibraryPlayer) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Zero Player — Spotify → TIDAL", style = MaterialTheme.typography.headlineSmall, color = Gold)
         Text(
@@ -133,6 +133,15 @@ private fun ConvertScreen(c: ConvertController) {
             Phase.IDLE -> Unit
             else -> {
                 Text("${c.sourceName}: ${c.sourceTracks.size} faixas, ${c.isrcCount} com ISRC", color = Gold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = c::checkLocal) { Text("Conferir na minha biblioteca") }
+                    if (c.localMatches.isNotEmpty()) {
+                        val found = c.localMatches.count { it.file != null }
+                        Text("$found de ${c.localMatches.size} já estão no computador", color = Gold)
+                        OutlinedButton(onClick = { library.playQueue(c.localMatches.mapNotNull { it.file }) }, enabled = found > 0) { Text("Tocar as que tenho") }
+                        OutlinedButton(onClick = { c.exportM3u8() }, enabled = found > 0) { Text("Salvar .m3u8") }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = c::findOnTidal, enabled = c.connected && c.phase != Phase.MATCHING && c.phase != Phase.CREATING) {
                         Text("Procurar no TIDAL")
@@ -236,7 +245,18 @@ private fun LibraryScreen(p: LibraryPlayer) {
         p.message?.let { Text(it, color = Color(0xFFFF8A80)) }
         if (p.scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
         val list = p.visible()
-        Text("${list.size} faixas", style = MaterialTheme.typography.bodySmall)
+        Text(
+            "${list.size} faixas" + if (p.queue.isNotEmpty()) " · fila com ${p.queue.size}" else "",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (p.queue.isNotEmpty()) OutlinedButton(onClick = p::clearQueue) { Text("Limpar fila") }
+        if (p.history.isNotEmpty() && p.filter.isBlank()) {
+            Text(
+                "Recentes: " + p.history.take(3).joinToString(" · ") { java.io.File(it).nameWithoutExtension },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(list, key = { it.file.absolutePath }) { t ->
                 val active = t == p.current
