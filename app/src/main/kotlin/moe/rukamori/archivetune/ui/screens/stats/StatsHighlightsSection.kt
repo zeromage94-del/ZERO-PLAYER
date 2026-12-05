@@ -46,6 +46,7 @@ internal fun StatsHighlightsSection(
     topSong: SongWithStats?,
     topSongEntity: Song?,
     navController: NavController,
+    onTopSongClick: () -> Unit = {},
 ) {
     if (topArtist == null && topSong == null) return
 
@@ -88,7 +89,7 @@ internal fun StatsHighlightsSection(
                 )} • ${makeTimeString(topSong.timeListened, context)}",
                 imageUrl = topSong.thumbnailUrl,
                 useCircleShape = false,
-                onClick = {},
+                onClick = onTopSongClick,
             )
         }
     }
