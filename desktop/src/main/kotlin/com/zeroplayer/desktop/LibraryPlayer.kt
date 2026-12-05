@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.zeroplayer.tidalsync.LibraryDedup
 import java.io.File
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioInputStream
@@ -45,6 +46,35 @@ class LibraryPlayer(
 
     init {
         if (folder.isNotBlank()) scan(folder)
+    }
+
+    var duplicates by mutableStateOf<List<LibraryDedup.Group>>(emptyList())
+
+    /** Procura cópias da mesma música (por "Artista - Título" no nome ou pasta do artista) e escolhe a melhor. */
+    fun findDuplicates() {
+        val items =
+            tracks.map { t ->
+                val (artist, title) = LibraryDedup.splitFileName(t.title)
+                LibraryDedup.Item(t.file.absolutePath, artist.ifBlank { t.folder }, title, t.file.extension, t.file.length())
+            }
+        duplicates = LibraryDedup.plan(items)
+        message = if (duplicates.isEmpty()) "Nenhuma duplicata encontrada." else null
+    }
+
+    /** Move (nunca apaga) as cópias inferiores para a pasta _duplicatas dentro da biblioteca. */
+    fun moveDuplicates() {
+        val target = File(folder, "_duplicatas").apply { mkdirs() }
+        var moved = 0
+        duplicates.flatMap { it.remove }.forEach { item ->
+            val src = File(item.id)
+            var dest = File(target, src.name)
+            var n = 1
+            while (dest.exists()) dest = File(target, "${src.nameWithoutExtension} ($n).${src.extension}").also { n++ }
+            if (src.renameTo(dest)) moved++
+        }
+        duplicates = emptyList()
+        message = "$moved arquivos movidos para ${target.name}. Nada foi apagado."
+        scan(folder)
     }
 
     fun visible(): List<LocalTrack> =

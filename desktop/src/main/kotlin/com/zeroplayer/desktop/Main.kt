@@ -216,7 +216,15 @@ private fun LibraryScreen(p: LibraryPlayer) {
                 dialog.fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
                 if (dialog.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) p.scan(dialog.selectedFile.absolutePath)
             }) { Text("Escolher pasta") }
+            OutlinedButton(onClick = p::findDuplicates, enabled = p.tracks.isNotEmpty()) { Text("Procurar duplicatas") }
             Text(p.folder.ifBlank { "Nenhuma pasta escolhida" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (p.duplicates.isNotEmpty()) {
+            val saved = p.duplicates.sumOf { it.savedBytes } / 1_048_576
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${p.duplicates.size} músicas repetidas, ${p.duplicates.sumOf { it.remove.size }} cópias menores (~$saved MB). A melhor qualidade é mantida.", color = Gold)
+                Button(onClick = p::moveDuplicates) { Text("Mover cópias para _duplicatas") }
+            }
         }
         OutlinedTextField(
             value = p.filter,
