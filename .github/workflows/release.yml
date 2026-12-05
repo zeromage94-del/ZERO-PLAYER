@@ -575,12 +575,11 @@ jobs:
       - name: Create Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CHANGELOG: ${{ steps.build_changelog.outputs.changelog }}
         run: |
           APKS=$(find downloaded_artifacts -name "*.apk" | tr '\n' ' ')
-  
+
           if [ -z "$APKS" ]; then
-            echo "Ошибка: APK файлы не найдены в downloaded_artifacts!"
+            echo "Erro: nenhum APK encontrado em downloaded_artifacts!"
             exit 1
           fi
 
@@ -588,26 +587,30 @@ jobs:
           echo "Creating release for tag: $TAG"
           echo "APKs: $APKS"
 
-          # Use generated changelog, fallback to simple notes (via env to avoid shell parsing issues with '(' etc.)
-          if [ -n "$CHANGELOG" ]; then
-            printf '%s' "$CHANGELOG" > release_notes.md
-          else
-            cat > release_notes.md <<EOF
-          # Changelog
+          # Notas próprias do Zero Player. O changelog automático herdado do YumaPlayer cobre todo o
+          # histórico do projeto original e estourava o limite de tamanho de variável de ambiente
+          # ("Argument list too long"), derrubando a criação da Release.
+          cat > release_notes.md <<'ZERO_NOTES_EOF'
+          # Zero Player
 
-          Автоматический релиз $TAG
+          Versão Android do Zero Player (baseado no [YumaPlayer](https://github.com/MuwMx/YumaPlayer), GPL-3.0), assinada com a chave própria do projeto.
 
-          <details>
-          <summary>Other changes</summary>
+          **Qual APK baixar**
+          - `app-gms-mobile-arm64-release.apk`: recomendado para celulares atuais.
+          - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
+          - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          - Build: update changes — by @MuwMx
-          </details>
-          EOF
-          fi
+          **Novidades desta versão**
+          - Novo nome e ícone (Z dourado), instalação separada do Yuma original e atualizações vindas deste repositório.
+          - Conversão de playlists Spotify → TIDAL por ISRC.
+          - Correções de botões sem ação e dos atalhos do ícone.
+
+          Se você tinha instalado um APK de teste (debug), desinstale-o antes: a assinatura é diferente.
+          ZERO_NOTES_EOF
 
           cat release_notes.md
 
           gh release create "$TAG" \
-              --title "$TAG" \
+              --title "Zero Player $TAG" \
               --notes-file release_notes.md \
               $APKS
