@@ -52,6 +52,9 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.DisableBlurKey
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.models.toMediaMetadata
+import moe.rukamori.archivetune.extensions.togglePlayPause
+import moe.rukamori.archivetune.innertube.models.WatchEndpoint
+import moe.rukamori.archivetune.playback.queues.YouTubeQueue
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.ui.component.HideOnScrollFAB
 import moe.rukamori.archivetune.ui.component.IconButton as AppIconButton
@@ -199,6 +202,21 @@ fun StatsScreen(
                         topSong = topSong,
                         topSongEntity = mostPlayedSongs.firstOrNull(),
                         navController = navController,
+                        onTopSongClick = {
+                            // Tocar a música favorita ao tocar no card (antes não fazia nada)
+                            topSong?.let { song ->
+                                if (song.id == mediaMetadata?.id) {
+                                    playerConnection.player.togglePlayPause()
+                                } else {
+                                    playerConnection.playQueue(
+                                        YouTubeQueue(
+                                            endpoint = WatchEndpoint(song.id),
+                                            preloadItem = mostPlayedSongs.firstOrNull()?.toMediaMetadata(),
+                                        ),
+                                    )
+                                }
+                            }
+                        },
                     )
                 }
             }

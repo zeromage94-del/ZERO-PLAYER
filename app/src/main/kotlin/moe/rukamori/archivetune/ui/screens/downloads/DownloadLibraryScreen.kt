@@ -226,6 +226,10 @@ private fun DownloadPager(
         modifier = Modifier.fillMaxSize(),
         verticalAlignment = Alignment.Top,
     ) { page ->
+        if (page == DownloadLibraryTab.TIDAL.ordinal) {
+            TidalConvertPage(contentPadding = contentPadding)
+            return@HorizontalPager
+        }
         val inProgress = page == DownloadLibraryTab.PROGRESS.ordinal
         DownloadSections(
             sections = if (inProgress) progressSections else downloadedSections,

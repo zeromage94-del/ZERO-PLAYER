@@ -148,6 +148,14 @@ object Spotify {
 
     suspend fun removeFromLibrary(uris: List<String>): Result<Unit> = SpotifyLibraryApi.removeFromLibrary(uris)
 
+    /** ISRC das faixas (id Spotify -> ISRC), usado na conversão para o TIDAL. */
+    suspend fun trackIsrcs(trackIds: List<String>): Result<Map<String, String>> =
+        moe.rukamori.archivetune.spotify.api.SpotifyTrackIsrcApi.isrcs(trackIds)
+
+    /** Faixas completas por id (inclui ISRC). */
+    suspend fun tracksByIds(trackIds: List<String>): Result<List<SpotifyTrack>> =
+        moe.rukamori.archivetune.spotify.api.SpotifyTrackIsrcApi.tracks(trackIds)
+
     // ── Top Tracks & Recently Played ───────────────────────────────────
 
     suspend fun recentlyPlayed(limit: Int = 20): Result<SpotifyRecentlyPlayed> = SpotifyLibraryApi.recentlyPlayed(limit)

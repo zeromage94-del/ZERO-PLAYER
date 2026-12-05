@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -154,8 +155,15 @@ fun SpotifyLibraryPlaylistListItem(
 
         Spacer(modifier = Modifier.width(4.dp))
 
+        val uriHandler = LocalUriHandler.current
         IconButton(
-            onClick = { },
+            onClick = {
+                // Abre a playlist no app/site do Spotify (antes o botão não fazia nada)
+                if (playlist.id.isNotBlank()) {
+                    runCatching { uriHandler.openUri("https://open.spotify.com/playlist/${playlist.id}") }
+                }
+            },
+            enabled = playlist.id.isNotBlank(),
             modifier = Modifier.size(36.dp),
         ) {
             Icon(
