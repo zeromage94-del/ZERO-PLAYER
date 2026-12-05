@@ -17,6 +17,9 @@ dependencies {
     implementation(compose.material3)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
+    // Decodificadores para javax.sound (FLAC, MP3); WAV já é nativo.
+    implementation("org.jflac:jflac-codec:1.5.2")
+    implementation("com.googlecode.soundlibs:mp3spi:1.9.5.4")
     testImplementation(libs.junit)
 }
 

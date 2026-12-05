@@ -23,6 +23,13 @@ class DesktopStore(
             save()
         }
 
+    var libraryDir: String
+        get() = props.getProperty("libraryDir").orEmpty()
+        set(value) {
+            props.setProperty("libraryDir", value)
+            save()
+        }
+
     var tokens: TidalTokens?
         get() {
             val access = props.getProperty("access") ?: return null

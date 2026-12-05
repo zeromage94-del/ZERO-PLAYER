@@ -1,6 +1,7 @@
 package com.zeroplayer.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +25,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,8 +59,16 @@ fun main() =
     application {
         Window(onCloseRequest = ::exitApplication, title = "Zero Player") {
             MaterialTheme(colorScheme = ZeroColors) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    ConvertScreen(remember { ConvertController() })
+                val store = remember { DesktopStore() }
+                val convert = remember { ConvertController(store) }
+                val library = remember { LibraryPlayer(store) }
+                var tab by remember { mutableIntStateOf(0) }
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    TabRow(selectedTabIndex = tab) {
+                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Biblioteca") })
+                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Spotify → TIDAL") })
+                    }
+                    if (tab == 0) LibraryScreen(library) else ConvertScreen(convert)
                 }
             }
         }
@@ -188,6 +202,59 @@ private fun ConvertScreen(c: ConvertController) {
 
         Column(Modifier.fillMaxWidth().height(90.dp)) {
             c.log.takeLast(5).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(p: LibraryPlayer) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Biblioteca local", style = MaterialTheme.typography.headlineSmall, color = Gold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = {
+                val dialog = javax.swing.JFileChooser(p.folder.ifBlank { null })
+                dialog.fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                if (dialog.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) p.scan(dialog.selectedFile.absolutePath)
+            }) { Text("Escolher pasta") }
+            Text(p.folder.ifBlank { "Nenhuma pasta escolhida" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedTextField(
+            value = p.filter,
+            onValueChange = { p.filter = it },
+            label = { Text("Buscar na biblioteca") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        p.message?.let { Text(it, color = Color(0xFFFF8A80)) }
+        if (p.scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
+        val list = p.visible()
+        Text("${list.size} faixas", style = MaterialTheme.typography.bodySmall)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            items(list, key = { it.file.absolutePath }) { t ->
+                val active = t == p.current
+                Row(
+                    Modifier.fillMaxWidth().clickable { p.play(t) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t.title, color = if (active) Gold else MaterialTheme.colorScheme.onBackground)
+                        Text(t.folder, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(t.format, style = MaterialTheme.typography.bodySmall, color = Gold)
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(p.current?.title ?: "Nada tocando", color = Gold)
+                    if (p.info.isNotBlank()) Text(p.info, style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedButton(onClick = p::previous) { Text("⏮") }
+                Button(onClick = p::togglePause) { Text(if (p.playing) "⏸" else "▶") }
+                OutlinedButton(onClick = p::next) { Text("⏭") }
+                OutlinedButton(onClick = p::stop) { Text("⏹") }
+            }
         }
     }
 }
