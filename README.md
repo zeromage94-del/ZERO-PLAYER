@@ -1,3 +1,14 @@
+# Zero Player
+
+Versão Android personalizada por **zeromage94-del**, baseada no [YumaPlayer](https://github.com/MuwMx/YumaPlayer) (GPL-3.0).
+Nome do app: **Zero Player** • ID: `com.zeromage.zeroplayer` (instala ao lado do Yuma original, sem conflito) • Ícone: Z dourado sobre preto.
+Atualizações dentro do app apontam para as Releases de `zeromage94-del/ZERO-PLAYER`.
+APK de teste: gerado pelo workflow **Build Zero Player APK (branch)** a cada push em `main` ou `claude/**` (aba Actions → artefato).
+
+Créditos e licença do projeto original preservados abaixo.
+
+---
+
 <div align="center">
 
 <img src="assets/yuma_logo.png" width="240" height="240" alt="YumaPlayer Icon" style="border-radius: 28px; box-shadow: 0 8px 24px rgba(0,0,0,0.3);" />

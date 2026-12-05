@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zero Player: Z dourado sobre preto (área segura 66dp do ícone adaptativo) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#D4AF37"
+        android:strokeColor="#F3D77A"
+        android:strokeWidth="0.8"
+        android:strokeLineJoin="round"
+        android:pathData="M33,32 L75,32 L75,40.5 L46.5,67.5 L75,67.5 L75,76 L33,76 L33,67.5 L61.5,40.5 L33,40.5 Z" />
+</vector>
