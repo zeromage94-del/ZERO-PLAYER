@@ -1,6 +1,8 @@
 package moe.rukamori.archivetune.ui
 
 import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
@@ -92,6 +94,21 @@ class PlayerViewModel @Inject constructor(
         })
 
     private val _uiState = MutableStateFlow(PlayerUiState())
+
+    // Ajuste de sincronia da letra salvo por música (antes valia só enquanto a tela estava aberta)
+    private val lyricsOffsetPrefs: SharedPreferences? =
+        application?.getSharedPreferences("lyrics_sync_offsets", Context.MODE_PRIVATE)
+
+    private fun savedLyricsOffset(trackUrl: String): Int =
+        if (trackUrl.isBlank()) 0 else lyricsOffsetPrefs?.getInt(trackUrl, 0) ?: 0
+
+    private fun saveLyricsOffset(trackUrl: String, offsetMs: Int) {
+        if (trackUrl.isBlank()) return
+        lyricsOffsetPrefs?.edit()?.apply {
+            if (offsetMs == 0) remove(trackUrl) else putInt(trackUrl, offsetMs)
+            apply()
+        }
+    }
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
     val appearanceStateHolder = AppearanceStateHolder(
@@ -246,6 +263,7 @@ class PlayerViewModel @Inject constructor(
             is PlayerAction.Share -> shareTrack()
             is PlayerAction.SetLyricsSyncOffset -> {
                 _uiState.update { it.copy(lyricsSyncOffset = action.offsetMs) }
+                saveLyricsOffset(_uiState.value.trackUrl, action.offsetMs)
                 audioPlayer?.currentPosition?.let { updateLyricsProgress(it) }
             }
             is PlayerAction.UpdateLyricsEditText -> {
@@ -428,6 +446,7 @@ class PlayerViewModel @Inject constructor(
                 currentLineIndex = -1,
                 isLoadingLyrics = false,
                 coverUrl = cleanCoverUrl,
+                lyricsSyncOffset = savedLyricsOffset(trackUrl),
             )
         }
 

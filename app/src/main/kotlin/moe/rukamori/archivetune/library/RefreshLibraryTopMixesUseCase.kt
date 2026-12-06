@@ -47,7 +47,9 @@ class RefreshLibraryTopMixesUseCase
         suspend operator fun invoke(): RefreshLibraryTopMixesResult {
             val config = readAiConfig()
             if (!config.canCallApi || isAiValidationFailed()) {
-                return RefreshLibraryTopMixesResult.Failure(TopMixGenerationFailure.AI_NOT_CONFIGURED)
+                // Sem IA configurada: usa o mesmo algoritmo de Mix diário da versão Windows.
+                return buildDailyMixesWithoutAi()
+                    ?: RefreshLibraryTopMixesResult.Failure(TopMixGenerationFailure.AI_NOT_CONFIGURED)
             }
 
             val candidates =
@@ -68,11 +70,44 @@ class RefreshLibraryTopMixesUseCase
                     RefreshLibraryTopMixesResult.Success
                 }
             }.getOrElse { throwable ->
-                RefreshLibraryTopMixesResult.Failure(
+                // IA falhou (sem saldo, fora do ar...): os mixes ainda saem pelo algoritmo local.
+                buildDailyMixesWithoutAi() ?: RefreshLibraryTopMixesResult.Failure(
                     reason = TopMixGenerationFailure.AI_REQUEST_FAILED,
                     cause = throwable,
                 )
             }
+        }
+
+        /** Mix diário sem IA e sem rede, a partir do histórico recente. Null se não há o bastante. */
+        private suspend fun buildDailyMixesWithoutAi(): RefreshLibraryTopMixesResult? {
+            val songs = repository.recentSongsForTopMixes(TopMixCandidateLimit * 3).distinctBy { it.id }
+            if (songs.isEmpty()) return null
+            val mixes =
+                DailyMixBuilder.build(
+                    tracks = songs.map { song ->
+                        DailyMixBuilder.Track(
+                            key = song.id,
+                            artists = song.artists.map { it.name },
+                            payload = song,
+                        )
+                    },
+                    maxMixes = TopMixCountLimit,
+                    mixSize = TopMixSongsPerMix,
+                    minSize = 8,
+                )
+            if (mixes.isEmpty()) return null
+            val stamp = System.currentTimeMillis()
+            repository.replaceTopMixes(
+                mixes.mapIndexed { index, mix ->
+                    GeneratedLibraryTopMix(
+                        id = "daily_mix_${stamp}_$index",
+                        title = mix.title,
+                        description = mix.description,
+                        tracks = ImmutableList.copyOf(mix.tracks.map { it.toMediaMetadata() }),
+                    )
+                },
+            )
+            return RefreshLibraryTopMixesResult.Success
         }
 
         private suspend fun readAiConfig(): AiServiceConfig {

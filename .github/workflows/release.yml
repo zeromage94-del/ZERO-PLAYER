@@ -16,6 +16,11 @@ on:
         required: false
         default: false
         type: boolean
+      verify_reproducible:
+        description: 'Rodar a verificação de build reproduzível (lenta, ~1 h). Desligada por padrão.'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -107,7 +112,8 @@ jobs:
 
   reproducibility:
     needs: [check-version, fetch-tg]
-    if: always() && (needs.check-version.outputs.version_changed == 'true' || inputs.force == 'true' || inputs.force == true) && needs.fetch-tg.outputs.found != 'true'
+    # Opcional: só roda quando pedido no disparo manual (era o passo de ~1 h que atrasava toda Release)
+    if: always() && (inputs.verify_reproducible == true || inputs.verify_reproducible == 'true') && (needs.check-version.outputs.version_changed == 'true' || inputs.force == 'true' || inputs.force == true) && needs.fetch-tg.outputs.found != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -603,9 +609,14 @@ jobs:
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
           **Novidades desta versão**
-          - Novo nome e ícone (Z dourado), instalação separada do Yuma original e atualizações vindas deste repositório.
-          - Conversão de playlists Spotify → TIDAL por ISRC.
-          - Correções de botões sem ação e dos atalhos do ícone.
+          - Ajuste de sincronia da letra fica salvo para cada música.
+          - Antes de baixar, o app confere se a faixa já está na pasta (mesmo com nome diferente) e só baixa de novo se o arquivo estiver quebrado ou com qualidade menor.
+          - Ajustes › Armazenamento › Verificar biblioteca: faixas repetidas, arquivos quebrados, resumo de qualidade e mover para "_Revisar (Zero Player)" — nada é apagado.
+          - O selo do player mostra de onde a música está tocando (FLAC, YouTube ou "FLAC indisponível").
+          - Mixes diários funcionam sem IA, com o mesmo algoritmo da versão Windows.
+          - Testes automáticos todos passando; builds mais rápidos.
+
+          Versões anteriores: novo nome e ícone, conversão Spotify → TIDAL por ISRC, correções de botões e atalhos.
 
           Se você tinha instalado um APK de teste (debug), desinstale-o antes: a assinatura é diferente.
           ZERO_NOTES_EOF

@@ -207,8 +207,9 @@ class PlaybackStateHolder(
                     combine(
                         connection.currentFormat,
                         connection.audioFormat,
-                    ) { dbFormat, liveFormat ->
-                        if (dbFormat != null) {
+                        connection.playbackSourceLabel,
+                    ) { dbFormat, liveFormat, sourceLabel ->
+                        val format = if (dbFormat != null) {
                             val isLossless = dbFormat.codecLabel() == "FLAC" || dbFormat.codecLabel() == "ALAC"
                             val quality = if (isLossless) {
                                 dbFormat.formattedQuality()
@@ -224,6 +225,12 @@ class PlaybackStateHolder(
                             liveFormat
                         } else {
                             ""
+                        }
+                        // Fonte real + formato, ex.: "FLAC | 24-bit/96 kHz" ou "YouTube · FLAC indisponível · OPUS | 160 kbps"
+                        when {
+                            sourceLabel.isBlank() || sourceLabel == "FLAC" -> format
+                            format.isBlank() -> sourceLabel
+                            else -> "$sourceLabel · $format"
                         }
                     }
                 }

@@ -17,7 +17,9 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sin
+import org.junit.Before
 import org.junit.Test
+import moe.rukamori.archivetune.testing.NativeDsp
 import moe.rukamori.archivetune.audiodsp.DjFilterAudioProcessor
 
 /**
@@ -26,6 +28,9 @@ import moe.rukamori.archivetune.audiodsp.DjFilterAudioProcessor
  * sweep has to be fed in the same block-by-block shape the player uses to be meaningful.
  */
 class DjFilterSweepInFlightTest {
+    @Before
+    fun requireNativeDsp() = NativeDsp.assumeAvailable()
+
 
     private val sampleRate = 48_000
     private val blockFrames = 1_024

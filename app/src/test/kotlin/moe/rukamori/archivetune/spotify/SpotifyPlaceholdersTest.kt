@@ -8,7 +8,6 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -117,13 +116,13 @@ class SpotifyPlaceholdersTest {
             val track = placeholder("cancelled-owner")
             SpotifyPlaceholders.register(listOf(track))
             val started = CompletableDeferred<Unit>()
-            var calls = 0
+            val gate = CompletableDeferred<Unit>()
+            // A busca agora roda num escopo próprio e é compartilhada: cancelar quem começou
+            // não cancela a busca, e quem está esperando recebe o mesmo resultado.
             coEvery { SpotifyPlaybackResolver.resolveToMetadata(any(), any(), any(), any()) } coAnswers {
-                if (++calls == 1) {
-                    started.complete(Unit)
-                    awaitCancellation()
-                }
-                matched("yt-after-retry")
+                started.complete(Unit)
+                gate.await()
+                matched("yt-shared")
             }
 
             val owner = async { SpotifyPlaceholders.resolve(track.id, database) }
@@ -131,7 +130,8 @@ class SpotifyPlaceholdersTest {
             val waiter = async { SpotifyPlaceholders.resolve(track.id, database) }
             delay(50)
             owner.cancel()
+            gate.complete(Unit)
 
-            assertEquals("yt-after-retry", withTimeout(5_000) { waiter.await() }?.id)
+            assertEquals("yt-shared", withTimeout(5_000) { waiter.await() }?.id)
         }
 }

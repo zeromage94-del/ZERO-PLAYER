@@ -373,6 +373,8 @@ fun StorageSettings(
                 )
             }
 
+            LibraryCheckSection()
+
             PreferenceGroup(title = stringResource(R.string.song_cache)) {
                 item {
                     ListPreference(

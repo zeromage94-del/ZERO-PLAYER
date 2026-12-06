@@ -6,6 +6,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.constants.PlaybackSource
 import moe.rukamori.archivetune.playback.together.requestTogetherControl
 
 import android.content.Context
@@ -118,6 +119,26 @@ class PlayerConnection(
             if (target == null) kotlinx.coroutines.flow.flowOf(null)
             else database.formatForSource(target.first, target.second)
         }
+
+    /**
+     * De onde a faixa atual está tocando, em texto curto para o selo do player.
+     * Se o FLAC foi pedido mas não estava disponível, o app já cai para o YouTube sozinho;
+     * aqui isso fica visível ("YouTube · FLAC indisponível") em vez de silencioso.
+     */
+    val playbackSourceLabel =
+        combine(
+            mediaMetadata,
+            service.currentPlaybackSourceFlow,
+            service.actualPlaybackSources,
+        ) { metadata, selectedSource, actualSources ->
+            val id = metadata?.id ?: return@combine ""
+            val actual = actualSources[id] ?: return@combine ""
+            when {
+                actual == PlaybackSource.FLAC -> "FLAC"
+                selectedSource == PlaybackSource.FLAC -> "YouTube · FLAC indisponível"
+                else -> "YouTube"
+            }
+        }.distinctUntilChanged()
 
     val queueTitle = MutableStateFlow<String?>(null)
     val queueOriginRoute = MutableStateFlow<String?>(null)
