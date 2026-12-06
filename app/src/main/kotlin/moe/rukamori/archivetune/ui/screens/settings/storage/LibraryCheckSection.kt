@@ -1,4 +1,4 @@
-package moe.rukamori.archivetune.ui.screens.settings.storage
+package moe.rukamori.archivetune.ui.screens.settings
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
