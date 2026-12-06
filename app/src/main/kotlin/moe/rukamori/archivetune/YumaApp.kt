@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import moe.rukamori.archivetune.app.init.rememberAppSplashState
 import moe.rukamori.archivetune.constants.AppFontPreference
 import moe.rukamori.archivetune.constants.CustomFontUriKey
+import moe.rukamori.archivetune.ui.component.CopiedLinkPrompt
 import moe.rukamori.archivetune.constants.CustomThemeColorKey
 import moe.rukamori.archivetune.constants.DarkModeKey
 import moe.rukamori.archivetune.constants.DisableAnimationsKey
@@ -231,44 +232,50 @@ fun YumaApp(
             return@ArchiveTuneTheme
         }
 
-        ScaffoldShell(
-            activity = activity,
-            navController = navController,
-            database = database,
-            downloadUtil = downloadUtil,
-            syncUtils = syncUtils,
-            playerConnection = playerConnection,
-            systemBarController = systemBarController,
-            playerViewModel = playerViewModel,
-            bottomSheetPageState = bottomSheetPageState,
-            menuState = menuState,
-            updateChannel = updateChannel,
-            isHomeScreenVisible = isHomeScreenVisible,
-            playerExpansionFraction = { playerExpansionFractionProvider() },
-            onExpansionFraction = { playerExpansionFractionProvider = it },
-            disableAnimations = disableAnimations,
-            marqueeEnabled = marqueeEnabled,
-            splashEnabled = splashState.splashEnabled,
-            useDarkTheme = useDarkTheme,
-            pureBlack = pureBlack,
-            homeBackgroundStyle = effectiveHomeBackgroundStyle,
-            homeBackgroundParallaxEnabled = homeBackgroundParallaxEnabled,
-            homeBackgroundParallaxStrength = homeBackgroundParallaxStrength,
-            homeBackgroundBrightness = homeBackgroundBrightness,
-            contentAlpha = splashState.contentAlpha,
-            contentMounted = splashState.contentMounted,
-            contentVisible = splashState.contentVisible,
-            onPrewarmStart = splashState.onPrewarmStart,
-            onBurstStart = splashState.onBurstStart,
-            splashDone = splashState.splashDone,
-            onSplashDismiss = splashState.onSplashDismiss,
-            pendingIntent = pendingIntent,
-            onClearPendingIntent = onClearPendingIntent,
-            pendingBackupRestoreUri = pendingBackupRestoreUri,
-            onClearPendingBackupRestoreUri = onClearPendingBackupRestoreUri,
-            aodModeLaunchRequestCount = aodModeLaunchRequestCount,
-            onResetAodLaunchRequestCount = onResetAodLaunchRequestCount,
-            onHandleIntent = onHandleIntent,
-        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            ScaffoldShell(
+                activity = activity,
+                navController = navController,
+                database = database,
+                downloadUtil = downloadUtil,
+                syncUtils = syncUtils,
+                playerConnection = playerConnection,
+                systemBarController = systemBarController,
+                playerViewModel = playerViewModel,
+                bottomSheetPageState = bottomSheetPageState,
+                menuState = menuState,
+                updateChannel = updateChannel,
+                isHomeScreenVisible = isHomeScreenVisible,
+                playerExpansionFraction = { playerExpansionFractionProvider() },
+                onExpansionFraction = { playerExpansionFractionProvider = it },
+                disableAnimations = disableAnimations,
+                marqueeEnabled = marqueeEnabled,
+                splashEnabled = splashState.splashEnabled,
+                useDarkTheme = useDarkTheme,
+                pureBlack = pureBlack,
+                homeBackgroundStyle = effectiveHomeBackgroundStyle,
+                homeBackgroundParallaxEnabled = homeBackgroundParallaxEnabled,
+                homeBackgroundParallaxStrength = homeBackgroundParallaxStrength,
+                homeBackgroundBrightness = homeBackgroundBrightness,
+                contentAlpha = splashState.contentAlpha,
+                contentMounted = splashState.contentMounted,
+                contentVisible = splashState.contentVisible,
+                onPrewarmStart = splashState.onPrewarmStart,
+                onBurstStart = splashState.onBurstStart,
+                splashDone = splashState.splashDone,
+                onSplashDismiss = splashState.onSplashDismiss,
+                pendingIntent = pendingIntent,
+                onClearPendingIntent = onClearPendingIntent,
+                pendingBackupRestoreUri = pendingBackupRestoreUri,
+                onClearPendingBackupRestoreUri = onClearPendingBackupRestoreUri,
+                aodModeLaunchRequestCount = aodModeLaunchRequestCount,
+                onResetAodLaunchRequestCount = onResetAodLaunchRequestCount,
+                onHandleIntent = onHandleIntent,
+            )
+            CopiedLinkPrompt(
+                onOpen = { url -> onHandleIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)), navController) },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
     }
 }

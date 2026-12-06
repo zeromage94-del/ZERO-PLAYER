@@ -40,6 +40,7 @@ import androidx.navigation.NavController
 import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.constants.DetectCopiedLinksKey
 import moe.rukamori.archivetune.constants.DisableScreenshotKey
 import moe.rukamori.archivetune.constants.EnableHapticFeedbackKey
 import moe.rukamori.archivetune.constants.PauseListenHistoryKey
@@ -71,6 +72,11 @@ fun PrivacySettings(navController: NavController) {
         rememberPreference(
             key = DisableScreenshotKey,
             defaultValue = false,
+        )
+    val (detectCopiedLinks, onDetectCopiedLinksChange) =
+        rememberPreference(
+            key = DetectCopiedLinksKey,
+            defaultValue = true,
         )
     val (enableHapticFeedback, onEnableHapticFeedbackChange) =
         rememberPreference(
@@ -203,6 +209,16 @@ fun PrivacySettings(navController: NavController) {
                         icon = { Icon(painterResource(R.drawable.vibration), null) },
                         checked = enableHapticFeedback,
                         onCheckedChange = onEnableHapticFeedbackChange,
+                    )
+                }
+
+                item {
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.detect_copied_links)) },
+                        description = stringResource(R.string.detect_copied_links_desc),
+                        icon = { Icon(painterResource(R.drawable.link), null) },
+                        checked = detectCopiedLinks,
+                        onCheckedChange = onDetectCopiedLinksChange,
                     )
                 }
 

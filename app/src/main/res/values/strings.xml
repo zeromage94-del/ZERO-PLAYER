@@ -2471,4 +2471,12 @@
     <string name="flac_notif_failed_summary_text">%1$d download(s) failed. Tap Retry failed.</string>
     <string name="flac_notif_queue">%1$d more in queue</string>
     <string name="flac_notif_progress">%1$s of %2$s · %3$s/s</string>
+    <string name="copied_link_song">Open the copied YouTube Music song?</string>
+    <string name="copied_link_playlist">Open the copied playlist?</string>
+    <string name="copied_link_album">Open the copied album?</string>
+    <string name="copied_link_artist">Open the copied artist?</string>
+    <string name="copied_link_open">Open</string>
+    <string name="copied_link_dismiss">Dismiss</string>
+    <string name="detect_copied_links">Detect copied links</string>
+    <string name="detect_copied_links_desc">When you come back to the app with a YouTube or YouTube Music link copied, offer to open it</string>
 </resources>
