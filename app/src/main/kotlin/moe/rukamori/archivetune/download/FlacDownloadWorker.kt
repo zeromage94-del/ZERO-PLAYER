@@ -15,6 +15,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.R
@@ -127,26 +128,24 @@ class FlacDownloadWorker(
         // 3) Baixa para um arquivo temporário privado: um download interrompido nunca aparece na biblioteca.
         val tmpDir = File(context.cacheDir, "flac_download").apply { mkdirs() }
         val tmp = File(tmpDir, "${id}.part")
-        var connection: HttpURLConnection? = null
+        if (tmp.exists()) tmp.delete() // começa limpo; a retomada por Range acontece dentro de downloadResilient
         try {
-            val url = URL(streamUrl.url)
-            connection = url.openConnection() as HttpURLConnection
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
-            connection.setRequestProperty("Referer", "https://music.youtube.com/")
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 30_000
-            connection.connect()
-
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                showDownloadError(title)
-                return@withContext Result.failure()
-            }
-            val expected = connection.contentLengthLong
-            val written = connection.inputStream.use { input -> FileOutputStream(tmp).use { out -> input.copyTo(out) } }
-            if (expected > 0L && written != expected) {
-                // Conexão caiu no meio: arquivo incompleto não é salvo nem marcado como baixado.
-                showDownloadError(title)
-                return@withContext Result.retry()
+            // 3b) Baixa com retomada por Range e novas tentativas internas contra a MESMA URL já
+            // resolvida: quedas de conexão e status transitórios (429/5xx) não recomeçam do zero,
+            // e um arquivo menor que o tamanho anunciado nunca é dado por concluído.
+            when (downloadResilient(streamUrl.url, tmp)) {
+                DlResult.OK -> Unit
+                DlResult.RETRY ->
+                    return@withContext if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
+                        Result.retry()
+                    } else {
+                        showDownloadError(title)
+                        Result.failure()
+                    }
+                DlResult.FAIL -> {
+                    showDownloadError(title)
+                    return@withContext Result.failure()
+                }
             }
 
             // 4) Confere o que chegou: FLAC nativo íntegro recebe tags + capa; outro formato não é chamado de FLAC.
@@ -224,10 +223,94 @@ class FlacDownloadWorker(
             showDownloadError(title)
             return@withContext Result.failure()
         } finally {
-            connection?.disconnect()
             tmp.delete()
             safDirectoryManager.clearCache()
         }
+    }
+
+    private enum class DlResult { OK, RETRY, FAIL }
+
+    /**
+     * Baixa [streamUrl] para [tmp] de forma resiliente, SEM recomeçar do zero a cada tropeço:
+     * retoma por HTTP Range contra a mesma URL já resolvida, repete em quedas de conexão e em
+     * status transitórios (429/5xx), e nunca dá por concluído um arquivo menor que o tamanho
+     * anunciado. Esgotadas as tentativas internas, devolve RETRY para o WorkManager reagendar
+     * (aí a URL é resolvida de novo, do começo).
+     */
+    private suspend fun downloadResilient(streamUrl: String, tmp: File): DlResult {
+        var attempt = 0
+        while (true) {
+            val existing = if (tmp.exists()) tmp.length() else 0L
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(streamUrl).openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("User-Agent", DOWNLOAD_USER_AGENT)
+                    setRequestProperty("Referer", "https://music.youtube.com/")
+                    if (existing > 0L) setRequestProperty("Range", "bytes=$existing-")
+                    connectTimeout = 10_000
+                    readTimeout = 30_000
+                }
+                conn.connect()
+                val code = conn.responseCode
+                if (code in RETRYABLE_STATUS) {
+                    if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
+                    backoff(attempt)
+                    continue
+                }
+                val append: Boolean
+                val total: Long
+                when (code) {
+                    HttpURLConnection.HTTP_PARTIAL -> {
+                        append = true
+                        total = parseTotal(conn, existing)
+                    }
+                    HttpURLConnection.HTTP_OK -> {
+                        append = false
+                        total = conn.contentLengthLong
+                        if (existing > 0L) tmp.delete() // servidor ignorou o Range: recomeça o arquivo
+                    }
+                    416 -> { // Range inválido/fora de faixa: descarta o parcial e recomeça limpo
+                        tmp.delete()
+                        if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
+                        backoff(attempt)
+                        continue
+                    }
+                    else -> return DlResult.FAIL
+                }
+                FileOutputStream(tmp, append).use { out ->
+                    conn.inputStream.use { it.copyTo(out) }
+                }
+                val got = tmp.length()
+                if (total > 0L && got < total) {
+                    // Caiu no meio: retoma de onde parou na próxima volta.
+                    if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
+                    backoff(attempt)
+                    continue
+                }
+                return DlResult.OK
+            } catch (e: IOException) {
+                // Mantém o .part para retomar por Range na próxima volta.
+                if (++attempt > MAX_INTERNAL_RETRIES) return DlResult.RETRY
+                backoff(attempt)
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    /** Tamanho total do recurso: do cabeçalho Content-Range (resposta 206) ou, na falta, do Content-Length. */
+    private fun parseTotal(conn: HttpURLConnection, existing: Long): Long {
+        val fromRange =
+            conn.getHeaderField("Content-Range")?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
+        if (fromRange != null && fromRange > 0L) return fromRange
+        val cl = conn.contentLengthLong
+        return if (cl > 0L) existing + cl else -1L
+    }
+
+    /** Espera progressiva com pequena variação, entre tentativas internas de download. */
+    private suspend fun backoff(attempt: Int) {
+        val base = (400L shl (attempt - 1)).coerceAtMost(8_000L)
+        delay(base + (0..250).random())
     }
 
     /** FLAC nativo: grava tags e capa sem mexer no áudio. Outros contêineres: copia como estão. */
@@ -332,7 +415,13 @@ class FlacDownloadWorker(
     }
 
     private companion object {
-        // Máximo de tentativas do worker em erro de rede antes de desistir.
+        // Máximo de reagendamentos do worker (WorkManager) em erro de rede antes de desistir.
         const val MAX_NETWORK_ATTEMPTS = 5
+        // Máximo de tentativas internas (com retomada por Range) dentro de um único download.
+        const val MAX_INTERNAL_RETRIES = 4
+        const val DOWNLOAD_USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        // Status HTTP transitórios que merecem nova tentativa (rede/limite), não falha imediata.
+        val RETRYABLE_STATUS = setOf(408, 425, 429, 500, 502, 503, 504)
     }
 }

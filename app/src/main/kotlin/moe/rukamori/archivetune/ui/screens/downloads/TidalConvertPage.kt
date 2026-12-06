@@ -37,7 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -244,7 +246,8 @@ private fun AccountCard(
     onDisconnect: () -> Unit,
     onOpenDeveloperSite: () -> Unit,
 ) {
-    var showHelp by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(!state.connected) }
+    val clipboard = LocalClipboardManager.current
     SectionCard(title = if (state.connected) "TIDAL conectado" else "Conectar TIDAL") {
         if (!state.connected) {
             OutlinedTextField(
@@ -253,7 +256,27 @@ private fun AccountCard(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 label = { Text("Client ID do seu app TIDAL") },
+                trailingIcon = {
+                    TextButton(onClick = {
+                        clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let(onClientIdChange)
+                    }) { Text("Colar") }
+                },
             )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Redirect URI: ${TidalAuthCoordinator.REDIRECT_URI}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(onClick = {
+                    clipboard.setText(AnnotatedString(TidalAuthCoordinator.REDIRECT_URI))
+                }) { Text("Copiar") }
+            }
             Spacer(Modifier.height(8.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
