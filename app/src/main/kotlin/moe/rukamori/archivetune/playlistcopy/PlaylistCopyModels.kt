@@ -45,6 +45,8 @@ sealed interface PlaylistCopyDestination {
 data class PlaylistCopyRequest(
     val source: PlaylistCopySource,
     val destination: PlaylistCopyDestination,
+    /** Só estas faixas (ids da fonte), na ordem original. Null = playlist inteira. */
+    val selectedSongIds: Set<String>? = null,
 )
 
 data class CopyTrack(

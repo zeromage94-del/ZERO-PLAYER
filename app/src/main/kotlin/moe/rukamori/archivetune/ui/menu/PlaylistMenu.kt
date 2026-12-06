@@ -61,6 +61,7 @@ fun PlaylistMenu(
     autoPlaylist: Boolean? = false,
     downloadPlaylist: Boolean? = false,
     songList: List<Song>? = emptyList(),
+    onOpenPlaylist: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -119,6 +120,7 @@ fun PlaylistMenu(
     var showDeletePlaylistDialog by remember { mutableStateOf(false) }
     var showAssignTagsDialog by remember { mutableStateOf(false) }
     var showCopyDialog by remember { mutableStateOf(false) }
+    var showDownloadCopyDialog by remember { mutableStateOf(false) }
 
     if (showEditDialog) {
         EditPlaylistDialog(
@@ -205,6 +207,7 @@ fun PlaylistMenu(
         onShowAssignTagsDialog = { showAssignTagsDialog = true },
         onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
         onCopyPlaylist = { showCopyDialog = true },
+        onCopyToDownloads = if (autoPlaylist == true) null else ({ showDownloadCopyDialog = true }),
         onSyncPlaylist = {
             syncJob?.cancel()
             syncJob =
@@ -233,6 +236,19 @@ fun PlaylistMenu(
         PlaylistCopyDialog(
             source = playlist.playlist.toCopySource(),
             onDismiss = { showCopyDialog = false },
+        )
+    }
+
+    if (showDownloadCopyDialog) {
+        PlaylistDownloadCopyDialog(
+            source = playlist.playlist.toCopySource(),
+            name = playlist.playlist.name,
+            songs = songs,
+            onDismiss = {
+                showDownloadCopyDialog = false
+                onDismiss()
+            },
+            onOpenPlaylist = onOpenPlaylist,
         )
     }
 
