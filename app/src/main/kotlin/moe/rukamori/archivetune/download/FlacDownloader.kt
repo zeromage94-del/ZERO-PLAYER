@@ -23,6 +23,9 @@ import moe.rukamori.archivetune.utils.getAsync
 import java.io.File
 
 object FlacDownloader {
+    /** Tag comum a todos os downloads FLAC: fila, contagem e "Tentar de novo". */
+    const val TAG = "flac_download"
+
     fun downloadFlac(
         context: Context,
         songId: String,
@@ -51,6 +54,7 @@ object FlacDownloader {
             OneTimeWorkRequestBuilder<FlacDownloadWorker>()
                 .setConstraints(constraints)
                 .setInputData(data)
+                .addTag(TAG)
                 .build()
 
         WorkManager.getInstance(context).enqueueUniqueWork("flac_download_$songId", ExistingWorkPolicy.KEEP, request)

@@ -1682,4 +1682,10 @@
     <string name="copy_to_downloads_resume">Retomar</string>
     <string name="copy_to_downloads_cancel">Cancelar downloads</string>
     <string name="copy_to_downloads_failed">Não foi possível criar a cópia.</string>
+    <string name="flac_notif_cancel">Cancelar</string>
+    <string name="flac_notif_retry_failed">Tentar de novo</string>
+    <string name="flac_notif_failed_summary_title">Downloads FLAC com falha</string>
+    <string name="flac_notif_failed_summary_text">%1$d download(s) falharam. Toque em Tentar de novo.</string>
+    <string name="flac_notif_queue">mais %1$d na fila</string>
+    <string name="flac_notif_progress">%1$s de %2$s · %3$s/s</string>
 </resources>
