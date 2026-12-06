@@ -609,6 +609,8 @@ jobs:
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
           **Novidades desta versão**
+          - Procurar FLAC falso: análise de espectro (como no PC) aponta FLAC que veio de MP3/AAC convertido.
+          - Downloads FLAC: opções "só no Wi-Fi" e "só carregando".
           - Ajuste de sincronia da letra fica salvo para cada música.
           - Antes de baixar, o app confere se a faixa já está na pasta (mesmo com nome diferente) e só baixa de novo se o arquivo estiver quebrado ou com qualidade menor.
           - Ajustes › Armazenamento › Verificar biblioteca: faixas repetidas, arquivos quebrados, resumo de qualidade e mover para "_Revisar (Zero Player)" — nada é apagado.
