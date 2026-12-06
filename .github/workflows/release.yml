@@ -609,9 +609,14 @@ jobs:
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
           **Novidades desta versão**
-          - Novo nome e ícone (Z dourado), instalação separada do Yuma original e atualizações vindas deste repositório.
-          - Conversão de playlists Spotify → TIDAL por ISRC.
-          - Correções de botões sem ação e dos atalhos do ícone.
+          - Ajuste de sincronia da letra fica salvo para cada música.
+          - Antes de baixar, o app confere se a faixa já está na pasta (mesmo com nome diferente) e só baixa de novo se o arquivo estiver quebrado ou com qualidade menor.
+          - Ajustes › Armazenamento › Verificar biblioteca: faixas repetidas, arquivos quebrados, resumo de qualidade e mover para "_Revisar (Zero Player)" — nada é apagado.
+          - O selo do player mostra de onde a música está tocando (FLAC, YouTube ou "FLAC indisponível").
+          - Mixes diários funcionam sem IA, com o mesmo algoritmo da versão Windows.
+          - Testes automáticos todos passando; builds mais rápidos.
+
+          Versões anteriores: novo nome e ícone, conversão Spotify → TIDAL por ISRC, correções de botões e atalhos.
 
           Se você tinha instalado um APK de teste (debug), desinstale-o antes: a assinatura é diferente.
           ZERO_NOTES_EOF
