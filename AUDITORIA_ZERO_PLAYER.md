@@ -31,3 +31,12 @@ Esses módulos continuam no projeto como estavam (não foram removidos, pois o p
 
 - Metadados gravados em downloads do YouTube/Spotify feitos pelo ExoPlayer (ficam no cache, não em arquivo; os metadados estão no banco).
 - Recuperação em lote de metadados no APK, refinamento visual, auditoria de código morto e medições de desempenho em aparelho.
+
+## Segunda rodada — motores autorizados
+
+O usuário autorizou melhorar os motores de download. O limite da primeira rodada continua: o pool de tokens Qobuz de terceiros, os relays Monochrome, as credenciais de cliente embutidas e a deobfuscação de assinatura do YouTube **não** foram tocados nem melhorados — a autorização do usuário não cobre contas/chaves que não são dele nem proteção de conteúdo. O trabalho é só sobre a transferência de bytes já autorizados.
+
+- `DownloadManager.minRetryCount`: 2 → 5. Uma conexão instável em um FLAC grande é retentada mais vezes antes de o download ser marcado como falho.
+- `FlacDownloadWorker`: queda de conexão / timeout (`IOException`) agora resulta em `Result.retry()` com o backoff do WorkManager, até 5 tentativas, em vez de falhar o download no primeiro tropeço de rede. (A verificação de `Content-Length` e de integridade da primeira rodada continua.)
+
+Testado: as partes puras em Kotlin seguem passando no harness JVM; o worker (depende de Android) só compila no CI. **Não** testado em aparelho.
