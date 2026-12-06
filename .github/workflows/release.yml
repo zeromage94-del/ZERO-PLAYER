@@ -608,7 +608,15 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão (1.4.0)**
+          **Novidades desta versão (1.4.1)**
+          - Notificação de download FLAC com barra de progresso, MB baixados, velocidade, quantas faixas faltam na fila e botão Cancelar.
+          - Downloads que falharam ficam agrupados numa notificação só, com o botão "Tentar de novo" para todos.
+          - Downloads retomam do ponto onde pararam quando a conexão cai (se o servidor permitir).
+          - Login TIDAL mais fácil: botões Colar e Copiar, o Client ID é limpo sozinho ao colar (mesmo colando um link inteiro) e erros de login agora explicam o que fazer.
+          - Botão Colar no login do Spotify.
+          - Abertura do app e rolagem mais rápidas com perfil de inicialização pré-compilado (Baseline Profile).
+
+          **Da versão 1.4.0**
           - Downloads mais resistentes: mais tentativas automáticas quando a rede falha, tanto no download comum quanto nos downloads FLAC em segundo plano, que agora voltam a tentar sozinhos em caso de erro de rede.
           - Copiar playlist para Downloads: envia todas as faixas de uma playlist para a fila de download de uma vez.
           - Telas mais fluidas em celulares com tela de alta taxa de atualização (90/120 Hz): o app sugere a taxa mais alta ao sistema de forma respeitosa com a bateria (o Android ainda reduz a taxa em conteúdo estático). O áudio não depende da taxa de tela.
