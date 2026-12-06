@@ -28,6 +28,9 @@ data class LibraryReport(
     val tracks: List<ScannedTrack>,
     val duplicates: List<List<ScannedTrack>>,
     val broken: List<ScannedTrack>,
+    /** Preenchido só na verificação espectral: FLAC com corte típico de MP3/AAC convertido. */
+    val suspicious: List<Pair<ScannedTrack, LibraryCheck.Spectral>> = emptyList(),
+    val spectralChecked: Int = 0,
 ) {
     val qualitySummary: Map<String, Int>
         get() = tracks.mapNotNull { it.info?.label }.groupingBy { it }.eachCount()
@@ -41,7 +44,7 @@ data class LibraryReport(
                     { it.info?.sampleRate ?: 0 }, { it.size }),
             )
             group.filter { it !== best && it !in broken }
-        }
+        } + suspicious.map { it.first }.filter { it !in broken }
 }
 
 /**
@@ -65,6 +68,24 @@ class LibraryScanner(private val context: Context) {
         val dups = LibraryCheck.duplicateGroups(tracks.map { it.path }).map { g -> g.mapNotNull { byPath[it] } }
         LibraryReport(tracks, dups, broken)
     }
+
+    /** Análise espectral das faixas saudáveis (decodifica ~12 s de cada; leva alguns segundos por faixa). */
+    suspend fun spectral(report: LibraryReport, onProgress: (Int, Int) -> Unit = { _, _ -> }): LibraryReport =
+        withContext(Dispatchers.IO) {
+            val ok = report.tracks.filter { it.problem == LibraryCheck.Problem.OK }
+            val found = mutableListOf<Pair<ScannedTrack, LibraryCheck.Spectral>>()
+            var done = 0
+            for (t in ok) {
+                val pcm = PcmSampler.decode(context, t.file, t.doc?.uri)
+                if (pcm != null) {
+                    val r = LibraryCheck.spectralCheck(pcm.samples, pcm.sampleRate)
+                    if (r.suspicious) found += t to r
+                }
+                done++
+                onProgress(done, ok.size)
+            }
+            report.copy(suspicious = found, spectralChecked = done)
+        }
 
     /** Move os itens para a pasta de revisão. Devolve quantos foram movidos. */
     suspend fun quarantine(items: List<ScannedTrack>): Int = withContext(Dispatchers.IO) {
