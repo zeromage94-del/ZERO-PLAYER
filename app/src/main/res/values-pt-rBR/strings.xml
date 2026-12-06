@@ -1688,4 +1688,12 @@
     <string name="flac_notif_failed_summary_text">%1$d download(s) falharam. Toque em Tentar de novo.</string>
     <string name="flac_notif_queue">mais %1$d na fila</string>
     <string name="flac_notif_progress">%1$s de %2$s · %3$s/s</string>
+    <string name="copied_link_song">Abrir a música do YouTube Music que você copiou?</string>
+    <string name="copied_link_playlist">Abrir a playlist que você copiou?</string>
+    <string name="copied_link_album">Abrir o álbum que você copiou?</string>
+    <string name="copied_link_artist">Abrir o artista que você copiou?</string>
+    <string name="copied_link_open">Abrir</string>
+    <string name="copied_link_dismiss">Ignorar</string>
+    <string name="detect_copied_links">Detectar link copiado</string>
+    <string name="detect_copied_links_desc">Ao voltar para o app com um link do YouTube ou YouTube Music copiado, oferece abri-lo</string>
 </resources>
