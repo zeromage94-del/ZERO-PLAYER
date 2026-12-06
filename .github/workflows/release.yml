@@ -608,17 +608,12 @@ jobs:
           - `app-gms-mobile-universal-release.apk`: funciona em qualquer celular (arquivo maior).
           - `app-foss-*`: variante sem serviços do Google (sem Chromecast).
 
-          **Novidades desta versão**
-          - Procurar FLAC falso: análise de espectro (como no PC) aponta FLAC que veio de MP3/AAC convertido.
-          - Downloads FLAC: opções "só no Wi-Fi" e "só carregando".
-          - Ajuste de sincronia da letra fica salvo para cada música.
-          - Antes de baixar, o app confere se a faixa já está na pasta (mesmo com nome diferente) e só baixa de novo se o arquivo estiver quebrado ou com qualidade menor.
-          - Ajustes › Armazenamento › Verificar biblioteca: faixas repetidas, arquivos quebrados, resumo de qualidade e mover para "_Revisar (Zero Player)" — nada é apagado.
-          - O selo do player mostra de onde a música está tocando (FLAC, YouTube ou "FLAC indisponível").
-          - Mixes diários funcionam sem IA, com o mesmo algoritmo da versão Windows.
-          - Testes automáticos todos passando; builds mais rápidos.
+          **Novidades desta versão (1.4.0)**
+          - Downloads mais resistentes: mais tentativas automáticas quando a rede falha, tanto no download comum quanto nos downloads FLAC em segundo plano, que agora voltam a tentar sozinhos em caso de erro de rede.
+          - Copiar playlist para Downloads: envia todas as faixas de uma playlist para a fila de download de uma vez.
+          - Telas mais fluidas em celulares com tela de alta taxa de atualização (90/120 Hz): o app sugere a taxa mais alta ao sistema de forma respeitosa com a bateria (o Android ainda reduz a taxa em conteúdo estático). O áudio não depende da taxa de tela.
 
-          Versões anteriores: novo nome e ícone, conversão Spotify → TIDAL por ISRC, correções de botões e atalhos.
+          Versões anteriores: procurar FLAC falso por espectro, downloads só no Wi-Fi / só carregando, ajuste de sincronia da letra por música, conferência de faixa já baixada antes de rebaixar, verificação de biblioteca, selo de origem no player, mixes diários sem IA, novo nome e ícone, conversão Spotify → TIDAL por ISRC.
 
           Se você tinha instalado um APK de teste (debug), desinstale-o antes: a assinatura é diferente.
           ZERO_NOTES_EOF
