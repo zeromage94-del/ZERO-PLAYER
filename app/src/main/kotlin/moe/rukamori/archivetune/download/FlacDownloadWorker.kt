@@ -29,6 +29,7 @@ import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.getAsync
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -210,6 +211,15 @@ class FlacDownloadWorker(
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             }
             Result.success()
+        } catch (e: IOException) {
+            // Queda de conexão / timeout: retenta (com backoff do WorkManager) até um limite,
+            // em vez de falhar o download de vez no primeiro tropeço de rede.
+            if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
+                Result.retry()
+            } else {
+                showDownloadError(title)
+                Result.failure()
+            }
         } catch (e: Exception) {
             showDownloadError(title)
             return@withContext Result.failure()
@@ -319,5 +329,10 @@ class FlacDownloadWorker(
         } else {
             ForegroundInfo(title.hashCode(), notification)
         }
+    }
+
+    private companion object {
+        // Máximo de tentativas do worker em erro de rede antes de desistir.
+        const val MAX_NETWORK_ATTEMPTS = 5
     }
 }
