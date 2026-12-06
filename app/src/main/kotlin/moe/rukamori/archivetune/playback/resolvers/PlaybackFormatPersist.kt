@@ -10,6 +10,7 @@ import moe.rukamori.archivetune.playback.engine.*
 
 import androidx.core.net.toUri
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.cache.ContentMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -82,13 +83,38 @@ internal suspend fun MusicDatabase.getFormatForSource(
 }
 
 internal fun MusicService.pinnedStreamFormat(videoId: String): PinnedStreamFormat? {
-    val hasCachedBytes =
-        listOf(ytStreamCacheKey(videoId), legacyDataKey(videoId, PlaybackSource.YT_MUSIC)).any { key ->
-            downloadCache.getCachedSpans(key).isNotEmpty() || playerCache.getCachedSpans(key).isNotEmpty()
-        }
-    if (!hasCachedBytes) return null
+    val streamKey = ytStreamCacheKey(videoId)
+    val legacyKey = legacyDataKey(videoId, PlaybackSource.YT_MUSIC)
+    fun hasBytes(key: String) =
+        runCatching { downloadCache.getCachedSpans(key).isNotEmpty() || playerCache.getCachedSpans(key).isNotEmpty() }
+            .getOrDefault(false)
+    fun recordedLength(key: String): Long? =
+        runCatching { downloadCache.getContentMetadata(key).get(ContentMetadata.KEY_CONTENT_LENGTH, -1L) }
+            .getOrNull()?.takeIf { it > 0L }
+            ?: runCatching { playerCache.getContentMetadata(key).get(ContentMetadata.KEY_CONTENT_LENGTH, -1L) }
+                .getOrNull()?.takeIf { it > 0L }
+
+    var streamHasBytes = hasBytes(streamKey)
+    val legacyHasBytes = hasBytes(legacyKey)
+    if (!streamHasBytes && !legacyHasBytes) return null
     val format = database.getFormatById(formatIdForSource(videoId, PlaybackSource.YT_MUSIC)) ?: return null
     if (!format.matchesSource(PlaybackSource.YT_MUSIC)) return null
+
+    if (shouldEvictPartialStreamBytes(
+            formatContentLength = format.contentLength,
+            streamHasBytes = streamHasBytes,
+            streamRecordedLength = recordedLength(streamKey),
+            legacyHasBytes = legacyHasBytes,
+            legacyRecordedLength = recordedLength(legacyKey),
+        )
+    ) {
+        // Parcial de outra codificação: descarta só o cache de streaming (nunca o download).
+        Timber.tag("PlaybackCache").w("Descartando parcial de streaming incompatível com o formato salvo: %s", videoId)
+        runCatching { playerCache.removeResource(streamKey) }
+        contentLengthCache.remove(streamKey)
+        streamHasBytes = false
+    }
+    if (!streamHasBytes && !legacyHasBytes) return null
     return PinnedStreamFormat(itag = format.itag, contentLength = format.contentLength)
 }
 
