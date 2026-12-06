@@ -58,7 +58,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import moe.rukamori.archivetune.R
@@ -187,6 +189,7 @@ fun SpotifyLoginSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             var spDcInput by rememberSaveable { mutableStateOf("") }
+            val clipboard = LocalClipboardManager.current
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -201,6 +204,11 @@ fun SpotifyLoginSheet(
                     singleLine = true,
                     visualTransformation = VisualTransformation.None,
                     shape = RoundedCornerShape(12.dp),
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let { spDcInput = it }
+                        }) { Text("Colar") }
+                    },
                 )
                 Button(
                     onClick = {
