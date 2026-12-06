@@ -576,7 +576,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          APKS=$(find downloaded_artifacts -name "*.apk" | tr '\n' ' ')
+          # Um APK por nome: o fallback copia os mesmos arquivos para mais de uma pasta, e nomes repetidos
+          # fazem o upload da Release falhar com "ReleaseAsset.name already exists".
+          APKS=$(find downloaded_artifacts -name "*.apk" | awk -F/ '!seen[$NF]++' | tr '\n' ' ')
 
           if [ -z "$APKS" ]; then
             echo "Erro: nenhum APK encontrado em downloaded_artifacts!"
