@@ -80,4 +80,26 @@ class LibraryCheckTest {
         assertFalse(LibraryCheck.existingIsAdequate(cd, 24, 96000))
         assertFalse(LibraryCheck.existingIsAdequate(null, 16, 44100))
     }
+
+    private fun tones(topHz: Int, sr: Int = 44100): FloatArray {
+        val rnd = java.util.Random(1)
+        val freqs = (100 until topHz step 50).map { it.toDouble() to rnd.nextDouble() * 6.28 }
+        return FloatArray(sr * 2) { i ->
+            val t = i.toDouble() / sr
+            (freqs.sumOf { (f, ph) -> kotlin.math.sin(2 * Math.PI * f * t + ph) } / freqs.size).toFloat()
+        }
+    }
+
+    @Test
+    fun `espectro cheio e lossless genuino`() {
+        val r = LibraryCheck.spectralCheck(tones(21000), 44100)
+        assertTrue(r.cutoffKhz >= 19.5)
+        assertFalse(r.suspicious)
+    }
+
+    @Test
+    fun `corte em 15 khz e suspeito de conversao`() {
+        val r = LibraryCheck.spectralCheck(tones(15000), 44100)
+        assertTrue(r.suspicious)
+    }
 }

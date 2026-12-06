@@ -25,6 +25,10 @@ import moe.rukamori.archivetune.download.LibraryScanner
 import moe.rukamori.archivetune.ui.component.ActionPromptDialog
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
+import moe.rukamori.archivetune.ui.component.SwitchPreference
+import moe.rukamori.archivetune.constants.FlacDownloadChargingOnlyKey
+import moe.rukamori.archivetune.constants.FlacDownloadWifiOnlyKey
+import moe.rukamori.archivetune.utils.rememberPreference
 
 /** "Verificar biblioteca": duplicatas, arquivos quebrados e resumo de qualidade dos FLAC baixados. */
 @Composable
@@ -34,6 +38,30 @@ fun LibraryCheckSection() {
     val scanner = remember(context) { LibraryScanner(context.applicationContext) }
     var running by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<LibraryReport?>(null) }
+    var progress by remember { mutableStateOf("") }
+
+    val (wifiOnly, onWifiOnly) = rememberPreference(FlacDownloadWifiOnlyKey, false)
+    val (chargingOnly, onChargingOnly) = rememberPreference(FlacDownloadChargingOnlyKey, false)
+    PreferenceGroup(title = "Downloads FLAC") {
+        item {
+            SwitchPreference(
+                title = { Text("Baixar só no Wi-Fi") },
+                description = "Downloads esperam uma rede sem limite de dados.",
+                icon = { Icon(painterResource(R.drawable.download), contentDescription = null) },
+                checked = wifiOnly,
+                onCheckedChange = onWifiOnly,
+            )
+        }
+        item {
+            SwitchPreference(
+                title = { Text("Baixar só carregando") },
+                description = "Útil para baixar playlists grandes à noite.",
+                icon = { Icon(painterResource(R.drawable.download), contentDescription = null) },
+                checked = chargingOnly,
+                onCheckedChange = onChargingOnly,
+            )
+        }
+    }
 
     PreferenceGroup(title = "Verificação da biblioteca") {
         item {
@@ -47,6 +75,27 @@ fun LibraryCheckSection() {
                     scope.launch {
                         report = runCatching { scanner.scan() }.getOrNull()
                         running = false
+                        if (report == null) {
+                            Toast.makeText(context, "Não foi possível ler a pasta de downloads", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+            )
+        }
+        item {
+            PreferenceEntry(
+                title = { Text(if (running && progress.isNotEmpty()) "Analisando $progress…" else "Procurar FLAC falso (lento)") },
+                description = "Analisa o espectro de cada faixa, como a versão PC: FLAC com corte abaixo de ~17 kHz provavelmente veio de MP3/AAC convertido.",
+                icon = { Icon(painterResource(R.drawable.manage_search), contentDescription = null) },
+                isEnabled = !running,
+                onClick = {
+                    running = true
+                    scope.launch {
+                        report = runCatching {
+                            scanner.spectral(scanner.scan()) { d, t -> progress = "$d/$t" }
+                        }.getOrNull()
+                        running = false
+                        progress = ""
                         if (report == null) {
                             Toast.makeText(context, "Não foi possível ler a pasta de downloads", Toast.LENGTH_SHORT).show()
                         }
@@ -83,6 +132,11 @@ fun LibraryCheckSection() {
                 Text(" ")
                 Text("Com problema: ${current.broken.size}", style = MaterialTheme.typography.titleSmall)
                 current.broken.take(30).forEach { Text("• ${it.path} — ${problemLabel(it.problem)}") }
+                if (current.spectralChecked > 0) {
+                    Text(" ")
+                    Text("Possível FLAC falso: ${current.suspicious.size} de ${current.spectralChecked}", style = MaterialTheme.typography.titleSmall)
+                    current.suspicious.take(30).forEach { (t, r) -> Text("• ${t.path.substringAfterLast('/')} — ${r.verdict}") }
+                }
                 Text(" ")
                 Text(
                     if (review.isEmpty()) "Tudo certo, nada para revisar."

@@ -15,6 +15,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.constants.DownloadLocationUriKey
+import moe.rukamori.archivetune.constants.FlacDownloadChargingOnlyKey
+import moe.rukamori.archivetune.constants.FlacDownloadWifiOnlyKey
+import moe.rukamori.archivetune.utils.PreferenceStore
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.getAsync
 import java.io.File
@@ -35,9 +38,13 @@ object FlacDownloader {
                 .putString("album", album)
                 .build()
 
+        // Preferências do usuário: só no Wi-Fi e/ou só carregando (cache em memória, sem travar a tela)
+        val wifiOnly = PreferenceStore.get(FlacDownloadWifiOnlyKey) ?: false
+        val chargingOnly = PreferenceStore.get(FlacDownloadChargingOnlyKey) ?: false
         val constraints =
             Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .setRequiresCharging(chargingOnly)
                 .build()
 
         val request =
