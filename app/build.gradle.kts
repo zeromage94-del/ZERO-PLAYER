@@ -306,6 +306,8 @@ implementation(libs.androidx.foundation.layout)
     implementation(libs.hilt.navigation)
     implementation(libs.datastore)
     implementation(libs.work.runtime)
+    // Instala o Baseline Profile (src/main/baseline-prof.txt) também em APK fora da Play Store.
+    implementation(libs.profileinstaller)
     implementation("androidx.browser:browser:1.10.0")
 
     implementation(libs.compose.runtime)
