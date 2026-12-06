@@ -262,6 +262,10 @@
         </service>
 
         <receiver
+            android:name=".download.FlacRetryReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"
             android:exported="true">
             <intent-filter>

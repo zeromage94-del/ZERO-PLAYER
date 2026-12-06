@@ -1,8 +1,11 @@
 package moe.rukamori.archivetune.download
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
+import android.app.PendingIntent
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
@@ -11,10 +14,16 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -44,14 +53,22 @@ class FlacDownloadWorker(
 
     private val safDirectoryManager = SafDirectoryManager(context)
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    override suspend fun doWork(): Result {
+        val result = doDownload()
+        // Falha devolve os dados de entrada: a ação "Tentar de novo" da notificação usa isso.
+        return if (result is Result.Failure) Result.failure(inputData) else result
+    }
+
+    private suspend fun doDownload(): Result = withContext(Dispatchers.IO) {
         val songId = inputData.getString("songId") ?: return@withContext Result.failure()
         val title = inputData.getString("title") ?: return@withContext Result.failure()
         val artist = inputData.getString("artist") ?: return@withContext Result.failure()
         val album = inputData.getString("album") ?: return@withContext Result.failure()
 
         createNotificationChannel()
+        queuedOthers = countQueuedOthers()
         setForeground(createForegroundInfo(title))
+        currentTitle = title
 
         val treeUriString = context.dataStore.getAsync(DownloadLocationUriKey, "")
 
@@ -219,6 +236,8 @@ class FlacDownloadWorker(
                 showDownloadError(title)
                 Result.failure()
             }
+        } catch (e: CancellationException) {
+            throw e // cancelado pelo usuário (botão Cancelar): não é erro
         } catch (e: Exception) {
             showDownloadError(title)
             return@withContext Result.failure()
@@ -229,6 +248,49 @@ class FlacDownloadWorker(
     }
 
     private enum class DlResult { OK, RETRY, FAIL }
+
+    private var currentTitle: String = ""
+    private var queuedOthers: Int = 0
+
+    /** Copia o stream atualizando a notificação (no máximo ~2x por segundo) e respeitando o Cancelar. */
+    private suspend fun copyWithProgress(input: InputStream, out: OutputStream, start: Long, total: Long) {
+        val buf = ByteArray(64 * 1024)
+        var done = start
+        var lastUiAt = 0L
+        var lastBytes = start
+        var lastSpeedAt = System.nanoTime()
+        var speed = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            done += n
+            val now = System.nanoTime()
+            if (now - lastUiAt >= 500_000_000L) {
+                val dt = (now - lastSpeedAt).coerceAtLeast(1L)
+                speed = (done - lastBytes) * 1_000_000_000L / dt
+                lastBytes = done
+                lastSpeedAt = now
+                lastUiAt = now
+                setProgress(workDataOf("done" to done, "total" to total))
+                runCatching { setForeground(createForegroundInfo(currentTitle, done, total, speed)) }
+            }
+        }
+    }
+
+    /** Quantos outros downloads FLAC estão na fila (para "mais N na fila"). */
+    private suspend fun countQueuedOthers(): Int =
+        runCatching {
+            WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.TAG).first()
+                .count { it.id != id && !it.state.isFinished }
+        }.getOrDefault(0)
+
+    private suspend fun countFailed(): Int =
+        runCatching {
+            WorkManager.getInstance(context).getWorkInfosByTagFlow(FlacDownloader.TAG).first()
+                .count { it.state == WorkInfo.State.FAILED }
+        }.getOrDefault(0)
 
     /**
      * Baixa [streamUrl] para [tmp] de forma resiliente, SEM recomeçar do zero a cada tropeço:
@@ -278,7 +340,7 @@ class FlacDownloadWorker(
                     else -> return DlResult.FAIL
                 }
                 FileOutputStream(tmp, append).use { out ->
-                    conn.inputStream.use { it.copyTo(out) }
+                    conn.inputStream.use { input -> copyWithProgress(input, out, existing.takeIf { append } ?: 0L, total) }
                 }
                 val got = tmp.length()
                 if (total > 0L && got < total) {
@@ -378,24 +440,70 @@ class FlacDownloadWorker(
         }
     }
 
-    private fun showDownloadError(title: String) {
+    @SuppressLint("MissingPermission")
+    private suspend fun showDownloadError(title: String) {
         createNotificationChannel()
+        val nm = NotificationManagerCompat.from(context)
+        if (!nm.areNotificationsEnabled()) return
         val notification =
             NotificationCompat.Builder(context, "download")
                 .setContentTitle(context.getString(R.string.flac_download_failed))
                 .setContentText(title)
                 .setSmallIcon(R.drawable.error)
+                .setGroup(GROUP_FAILED)
                 .build()
-        NotificationManagerCompat.from(context).notify(title.hashCode(), notification)
+        nm.notify(title.hashCode(), notification)
+        // Resumo único do grupo, com "Tentar de novo" para todas as falhas de uma vez.
+        val failed = countFailed() + 1 // este ainda não consta como FAILED
+        val retryIntent =
+            PendingIntent.getBroadcast(
+                context,
+                0,
+                Intent(context, FlacRetryReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        val summary =
+            NotificationCompat.Builder(context, "download")
+                .setContentTitle(context.getString(R.string.flac_notif_failed_summary_title))
+                .setContentText(context.getString(R.string.flac_notif_failed_summary_text, failed))
+                .setSmallIcon(R.drawable.error)
+                .setGroup(GROUP_FAILED)
+                .setGroupSummary(true)
+                .setAutoCancel(true)
+                .addAction(R.drawable.download, context.getString(R.string.flac_notif_retry_failed), retryIntent)
+                .build()
+        nm.notify(FAILED_SUMMARY_ID, summary)
     }
 
-    private fun createForegroundInfo(title: String): ForegroundInfo {
-        val notification = NotificationCompat.Builder(context, "download")
+    private fun createForegroundInfo(
+        title: String,
+        done: Long = 0L,
+        total: Long = -1L,
+        bytesPerSec: Long = 0L,
+    ): ForegroundInfo {
+        val cancel = WorkManager.getInstance(context).createCancelPendingIntent(id)
+        val builder = NotificationCompat.Builder(context, "download")
             .setContentTitle(context.getString(R.string.downloading))
             .setContentText(title)
             .setSmallIcon(R.drawable.download)
             .setOngoing(true)
-            .build()
+            .setOnlyAlertOnce(true)
+            .setGroup(GROUP_ACTIVE)
+            .addAction(R.drawable.close, context.getString(R.string.flac_notif_cancel), cancel)
+        if (total > 0L) {
+            val pct = ((done * 100) / total).toInt().coerceIn(0, 100)
+            builder.setProgress(100, pct, false)
+            builder.setSubText(
+                context.getString(R.string.flac_notif_progress, mb(done), mb(total), mb(bytesPerSec)),
+            )
+        } else {
+            builder.setProgress(0, 0, true)
+            if (queuedOthers > 0) builder.setSubText(context.getString(R.string.flac_notif_queue, queuedOthers))
+        }
+        if (total > 0L && queuedOthers > 0) {
+            builder.setContentText("$title — " + context.getString(R.string.flac_notif_queue, queuedOthers))
+        }
+        val notification = builder.build()
 
         return if (Build.VERSION.SDK_INT >= 34) {
             ForegroundInfo(
@@ -414,7 +522,12 @@ class FlacDownloadWorker(
         }
     }
 
-    private companion object {
+    private fun mb(bytes: Long): String = String.format(java.util.Locale.getDefault(), "%.1f MB", bytes / 1_048_576.0)
+
+    companion object {
+        const val GROUP_FAILED = "zero_flac_failed"
+        const val GROUP_ACTIVE = "zero_flac_active"
+        const val FAILED_SUMMARY_ID = 0x5A_F1AC
         // Máximo de reagendamentos do worker (WorkManager) em erro de rede antes de desistir.
         const val MAX_NETWORK_ATTEMPTS = 5
         // Máximo de tentativas internas (com retomada por Range) dentro de um único download.

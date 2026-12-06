@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zeroplayer.tidalsync.LoginHelp
 import com.zeroplayer.tidalsync.MatchMethod
 import com.zeroplayer.tidalsync.MatchStatus
 import com.zeroplayer.tidalsync.TrackMatch
@@ -258,7 +259,8 @@ private fun AccountCard(
                 label = { Text("Client ID do seu app TIDAL") },
                 trailingIcon = {
                     TextButton(onClick = {
-                        clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let(onClientIdChange)
+                        clipboard.getText()?.text?.takeIf { it.isNotBlank() }
+                            ?.let { onClientIdChange(LoginHelp.normalizeClientId(it)) }
                     }) { Text("Colar") }
                 },
             )
@@ -281,6 +283,11 @@ private fun AccountCard(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.connected) {
+                Text(
+                    "Sua conta TIDAL está conectada. A sessão renova sozinha.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
                 OutlinedButton(onClick = onDisconnect) { Text("Desconectar") }
             } else {
                 Button(onClick = onConnect, enabled = state.clientId.isNotBlank() && !state.connecting) {

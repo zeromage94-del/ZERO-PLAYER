@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zeroplayer.tidalsync.ConversionProgress
+import com.zeroplayer.tidalsync.LoginHelp
 import com.zeroplayer.tidalsync.MatchStatus
 import com.zeroplayer.tidalsync.OkHttpTransport
 import com.zeroplayer.tidalsync.PlaylistConverter
@@ -98,7 +99,8 @@ class TidalSyncViewModel
 
         /** Devolve a URL de login do TIDAL para abrir no navegador. */
         fun startLogin(): String? {
-            val clientId = store.clientId
+            val clientId = LoginHelp.normalizeClientId(store.clientId)
+            if (clientId != store.clientId) onClientIdChange(clientId)
             if (clientId.isBlank()) {
                 _state.update { it.copy(error = "Informe o Client ID do seu app TIDAL (developer.tidal.com).") }
                 return null
@@ -113,9 +115,11 @@ class TidalSyncViewModel
         private fun finishLogin(uri: Uri) {
             val session = store.pendingLogin
             val code = uri.getQueryParameter("code")
-            val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
             if (session == null || code == null) {
-                _state.update { it.copy(connecting = false, error = error ?: "Login do TIDAL cancelado.") }
+                val message =
+                    LoginHelp.friendlyError(uri.getQueryParameter("error"), uri.getQueryParameter("error_description"))
+                _state.update { it.copy(connecting = false, error = message) }
+                log(message)
                 return
             }
             viewModelScope.launch {

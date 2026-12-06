@@ -108,7 +108,8 @@ class TidalAuth(
                 ),
             )
         if (!response.isSuccessful) {
-            throw TidalApiException(response.code, "Falha no login do TIDAL (HTTP ${response.code}).")
+            val (err, desc) = LoginHelp.parseErrorBody(response.body)
+            throw TidalApiException(response.code, LoginHelp.friendlyError(err, desc, response.code))
         }
         return parseTokens(response.body, previousRefresh, clock())
     }

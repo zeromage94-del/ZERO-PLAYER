@@ -1,0 +1,26 @@
+# Baseline Profile do Zero Player (curado à mão).
+# Compila antecipadamente (AOT) o caminho de abertura, a tela inicial, o player e a reprodução,
+# reduzindo travadas na primeira abertura e ao navegar. Bibliotecas (Compose, Media3...) já
+# trazem os próprios perfis. Um perfil GERADO num aparelho (Macrobenchmark) seria mais preciso;
+# este cobre os pacotes mais quentes de forma conservadora.
+
+# Abertura do app
+HSPLmoe/rukamori/archivetune/App;->**(**)**
+HSPLmoe/rukamori/archivetune/MainActivity;->**(**)**
+HSPLmoe/rukamori/archivetune/YumaAppKt;->**(**)**
+Lmoe/rukamori/archivetune/ui/main/**;
+HSPLmoe/rukamori/archivetune/ui/main/**;->**(**)**
+Lmoe/rukamori/archivetune/ui/theme/**;
+HSPLmoe/rukamori/archivetune/ui/theme/**;->**(**)**
+
+# Tela inicial e componentes comuns
+HSPLmoe/rukamori/archivetune/ui/screens/home/**;->**(**)**
+HSPLmoe/rukamori/archivetune/ui/component/**;->**(**)**
+
+# Player e estado de reprodução
+HSPLmoe/rukamori/archivetune/ui/player/**;->**(**)**
+HSPLmoe/rukamori/archivetune/ui/PlayerViewModel;->**(**)**
+HSPLmoe/rukamori/archivetune/ui/PlaybackStateHolder;->**(**)**
+HSPLmoe/rukamori/archivetune/ui/QueueStateHolder;->**(**)**
+HSPLmoe/rukamori/archivetune/ui/ProgressTicker;->**(**)**
+HSPLmoe/rukamori/archivetune/playback/**;->**(**)**
