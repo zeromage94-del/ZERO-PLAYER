@@ -16,6 +16,11 @@ on:
         required: false
         default: false
         type: boolean
+      verify_reproducible:
+        description: 'Rodar a verificação de build reproduzível (lenta, ~1 h). Desligada por padrão.'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -107,7 +112,8 @@ jobs:
 
   reproducibility:
     needs: [check-version, fetch-tg]
-    if: always() && (needs.check-version.outputs.version_changed == 'true' || inputs.force == 'true' || inputs.force == true) && needs.fetch-tg.outputs.found != 'true'
+    # Opcional: só roda quando pedido no disparo manual (era o passo de ~1 h que atrasava toda Release)
+    if: always() && (inputs.verify_reproducible == true || inputs.verify_reproducible == 'true') && (needs.check-version.outputs.version_changed == 'true' || inputs.force == 'true' || inputs.force == true) && needs.fetch-tg.outputs.found != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
