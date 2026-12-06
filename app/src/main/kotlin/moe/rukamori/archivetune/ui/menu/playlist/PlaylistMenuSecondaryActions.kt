@@ -215,3 +215,22 @@ internal fun PlaylistMenuShareSection(
         )
     }
 }
+
+@Composable
+internal fun PlaylistMenuCopyToDownloadsSection(onClick: () -> Unit) {
+    MenuSurfaceSection {
+        NewMenuItem(
+            headlineContent = { Text(text = stringResource(R.string.copy_playlist_to_downloads)) },
+            supportingContent = { Text(text = stringResource(R.string.copy_to_downloads_description)) },
+            leadingContent = {
+                Icon(
+                    painter = painterResource(R.drawable.download),
+                    contentDescription = null,
+                )
+            },
+            onClick = onClick,
+            index = 0,
+            count = 1,
+        )
+    }
+}

@@ -49,6 +49,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
+import moe.rukamori.archivetune.ui.menu.PlaylistDownloadCopyDialog
+import moe.rukamori.archivetune.ui.menu.toCopySource
 import moe.rukamori.archivetune.ui.main.LocalDatabase
 import moe.rukamori.archivetune.ui.main.LocalDownloadUtil
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
@@ -87,6 +89,7 @@ fun LocalPlaylistScreen(
 
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val songs by viewModel.playlistSongs.collectAsStateWithLifecycle()
+    var showDownloadCopyDialog by rememberSaveable { mutableStateOf(false) }
     val viewCounts by viewModel.viewCounts.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val sortType by viewModel.sortType.collectAsStateWithLifecycle()
@@ -294,6 +297,12 @@ fun LocalPlaylistScreen(
                 }
             },
             isEditable = playlist?.playlist?.isEditable == true,
+            onCopyToDownloads =
+                if (playlist != null && songs.isNotEmpty()) {
+                    { showDownloadCopyDialog = true }
+                } else {
+                    null
+                },
         )
 
             SnackbarHost(
@@ -304,6 +313,17 @@ fun LocalPlaylistScreen(
                         .align(Alignment.BottomCenter),
             )
         }
+    }
+
+    val copyPlaylist = playlist
+    if (showDownloadCopyDialog && copyPlaylist != null) {
+        PlaylistDownloadCopyDialog(
+            source = copyPlaylist.playlist.toCopySource(),
+            name = copyPlaylist.playlist.name,
+            songs = songs.map { it.song },
+            onDismiss = { showDownloadCopyDialog = false },
+            onOpenPlaylist = { navController.navigate("local_playlist/$it") },
+        )
     }
 
     LocalPlaylistDialogsHost(

@@ -1186,6 +1186,7 @@ fun LocalPlaylistTopBar(
     navController: NavController,
     onEdit: (() -> Unit)? = null,
     isEditable: Boolean = false,
+    onCopyToDownloads: (() -> Unit)? = null,
 ) {
     TopAppBar(
         colors =
@@ -1291,6 +1292,17 @@ fun LocalPlaylistTopBar(
                         contentDescription = null,
                     )
                 }
+                if (onCopyToDownloads != null) {
+                    IconButton(
+                        onClick = onCopyToDownloads,
+                        onLongClick = {},
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.download),
+                            contentDescription = stringResource(R.string.copy_playlist_to_downloads),
+                        )
+                    }
+                }
                 if (onEdit != null) {
                     IconButton(
                         onClick = onEdit,
@@ -1328,6 +1340,7 @@ fun LocalPlaylistTopBar(
     navController: NavController,
     onEdit: (() -> Unit)? = null,
     isEditable: Boolean = false,
+    onCopyToDownloads: (() -> Unit)? = null,
 ) {
     LocalPlaylistTopBar(
         selection = selection,
@@ -1368,6 +1381,7 @@ fun LocalPlaylistTopBar(
         navController = navController,
         onEdit = onEdit,
         isEditable = isEditable,
+        onCopyToDownloads = onCopyToDownloads,
     )
 }
 
@@ -1381,6 +1395,7 @@ fun LocalPlaylistTopBar(
     navController: NavController,
     onEdit: (() -> Unit)? = null,
     isEditable: Boolean = false,
+    onCopyToDownloads: (() -> Unit)? = null,
 ) {
     LocalPlaylistTopBar(
         isSearching = searchState.isSearching,
@@ -1402,5 +1417,6 @@ fun LocalPlaylistTopBar(
         navController = navController,
         onEdit = onEdit,
         isEditable = isEditable,
+        onCopyToDownloads = onCopyToDownloads,
     )
 }

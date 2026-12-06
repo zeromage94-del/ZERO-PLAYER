@@ -29,6 +29,7 @@ import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.getAsync
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -68,19 +69,29 @@ class FlacDownloadWorker(
 
         val requestedBits = if (quality == FlacQuality.CD) 16 else 24
 
-        val fileName = "${sanitizeFileName(title)}.flac"
-        var outputStream: OutputStream? = null
-        var deleteFile: () -> Unit = {}
-        var savedPath = ""
+        val baseName = sanitizeFileName(title)
+        val fileName = "$baseName.flac"
 
-        if (treeUriString.isNotEmpty()) {
-            val treeUri = Uri.parse(treeUriString)
-            val albumDir = safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, album)
-                ?: return@withContext Result.failure()
-
-            // Antes de baixar: já existe a mesma faixa (mesmo com outro nome/acento/feat.) e saudável?
-            val names = albumDir.listFiles().mapNotNull { it.name }
-            val match = LibraryCheck.findExisting(title, names)?.let { albumDir.findFile(it) }
+        // 1) Já existe a mesma faixa (mesmo com outro nome/acento/feat.), íntegra e com qualidade suficiente?
+        val treeUri = treeUriString.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
+        val safAlbumDir =
+            if (treeUri != null) {
+                safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, album) ?: return@withContext Result.failure()
+            } else {
+                null
+            }
+        val localAlbumDir =
+            if (treeUri == null) {
+                val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+                File(File(File(musicDir, "YumaPlayer"), sanitizeFileName(artist)), sanitizeFileName(album)).also {
+                    if (!it.exists()) it.mkdirs()
+                }
+            } else {
+                null
+            }
+        if (safAlbumDir != null) {
+            val names = safAlbumDir.listFiles().mapNotNull { it.name }
+            val match = LibraryCheck.findExisting(title, names)?.let { safAlbumDir.findFile(it) }
             if (match != null && match.exists()) {
                 val header = readHeader { context.contentResolver.openInputStream(match.uri) }
                 val info = LibraryCheck.parseStreamInfo(header)
@@ -90,25 +101,10 @@ class FlacDownloadWorker(
                     entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
                     return@withContext Result.success()
                 }
-                // Arquivo quebrado ou de qualidade menor que a pedida: substitui.
-                match.delete()
             }
-
-            val file = albumDir.createFile("audio/flac", fileName) ?: return@withContext Result.failure()
-            deleteFile = { file.delete() }
-            outputStream = context.contentResolver.openOutputStream(file.uri)
-            savedPath = file.uri.path ?: fileName
-        } else {
-            val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-            val yumaDir = File(musicDir, "YumaPlayer")
-            val artistDir = File(yumaDir, sanitizeFileName(artist))
-            val albumDir = File(artistDir, sanitizeFileName(album))
-            if (!albumDir.exists()) {
-                albumDir.mkdirs()
-            }
-            val file = File(albumDir, fileName)
-            val names = albumDir.list()?.toList().orEmpty()
-            val match = LibraryCheck.findExisting(title, names)?.let { File(albumDir, it) }
+        } else if (localAlbumDir != null) {
+            val names = localAlbumDir.list()?.toList().orEmpty()
+            val match = LibraryCheck.findExisting(title, names)?.let { File(localAlbumDir, it) }
             if (match != null && match.exists()) {
                 val header = readHeader { match.inputStream() }
                 val info = LibraryCheck.parseStreamInfo(header)
@@ -118,29 +114,20 @@ class FlacDownloadWorker(
                     entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
                     return@withContext Result.success()
                 }
-                match.delete()
             }
-            file.createNewFile()
-            deleteFile = { file.delete() }
-            outputStream = FileOutputStream(file)
-            savedPath = file.absolutePath
         }
 
-        if (outputStream == null) {
-            return@withContext Result.failure()
-        }
-
-        // Só agora consulta a fonte: evita ir à rede quando a faixa já está na biblioteca.
+        // 2) Só agora consulta a fonte: evita ir à rede quando a faixa já está na biblioteca.
         val streamUrl = entryPoint.losslessStreamResolver().resolve(song, quality)
         if (streamUrl == null) {
-            outputStream.close()
-            deleteFile()
             showDownloadError(title)
             return@withContext Result.failure()
         }
 
+        // 3) Baixa para um arquivo temporário privado: um download interrompido nunca aparece na biblioteca.
+        val tmpDir = File(context.cacheDir, "flac_download").apply { mkdirs() }
+        val tmp = File(tmpDir, "${id}.part")
         var connection: HttpURLConnection? = null
-        var inputStream: InputStream? = null
         try {
             val url = URL(streamUrl.url)
             connection = url.openConnection() as HttpURLConnection
@@ -151,27 +138,132 @@ class FlacDownloadWorker(
             connection.connect()
 
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                deleteFile()
+                showDownloadError(title)
                 return@withContext Result.failure()
             }
+            val expected = connection.contentLengthLong
+            val written = connection.inputStream.use { input -> FileOutputStream(tmp).use { out -> input.copyTo(out) } }
+            if (expected > 0L && written != expected) {
+                // Conexão caiu no meio: arquivo incompleto não é salvo nem marcado como baixado.
+                showDownloadError(title)
+                return@withContext Result.retry()
+            }
 
-            inputStream = connection.inputStream
-            outputStream.use { out ->
-                inputStream.copyTo(out)
+            // 4) Confere o que chegou: FLAC nativo íntegro recebe tags + capa; outro formato não é chamado de FLAC.
+            val header = readHeader { tmp.inputStream() }
+            val container = FlacMetadataWriter.sniffContainer(header)
+            if (container == "flac" && !LibraryCheck.isHealthy(tmp.length(), header)) {
+                showDownloadError(title)
+                return@withContext Result.failure()
+            }
+            if (container == "desconhecido") {
+                showDownloadError(title)
+                return@withContext Result.failure()
+            }
+            val ext = if (container == "flac") "flac" else container
+            val mime = when (ext) {
+                "flac" -> "audio/flac"
+                "m4a" -> "audio/mp4"
+                "ogg" -> "audio/ogg"
+                else -> "audio/mpeg"
+            }
+            val cover = fetchCover(streamUrl.coverArtUrl ?: song.song.thumbnailUrl)
+            val tags = FlacMetadataWriter.Tags(
+                title = song.song.title.ifBlank { title },
+                artists = song.artists.map { it.name }.filter { it.isNotBlank() }.ifEmpty { listOf(artist) },
+                album = song.song.albumName ?: album.takeIf { it.isNotBlank() },
+                date = song.song.year?.toString(),
+                isrc = song.song.isrc,
+            )
+
+            // Só substitui um arquivo existente (quebrado ou de qualidade menor) depois que o novo está pronto.
+            var savedPath = ""
+            if (safAlbumDir != null) {
+                safAlbumDir.listFiles().mapNotNull { it.name }
+                    .let { LibraryCheck.findExisting(title, it) }
+                    ?.let { safAlbumDir.findFile(it) }?.delete()
+                val file = safAlbumDir.createFile(mime, "$baseName.$ext") ?: return@withContext Result.failure()
+                try {
+                    val out = context.contentResolver.openOutputStream(file.uri) ?: error("Sem acesso à pasta")
+                    out.use { o -> writeFinal(tmp, o, container, tags, cover) }
+                } catch (e: Exception) {
+                    file.delete()
+                    throw e
+                }
+                savedPath = file.uri.path ?: fileName
+            } else if (localAlbumDir != null) {
+                localAlbumDir.list()?.toList().orEmpty()
+                    .let { LibraryCheck.findExisting(title, it) }
+                    ?.let { File(localAlbumDir, it) }?.delete()
+                val file = File(localAlbumDir, "$baseName.$ext")
+                try {
+                    FileOutputStream(file).use { o -> writeFinal(tmp, o, container, tags, cover) }
+                } catch (e: Exception) {
+                    file.delete()
+                    throw e
+                }
+                savedPath = file.absolutePath
             }
             entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
             withContext(Dispatchers.Main) {
-                Toast.makeText(context, context.getString(R.string.flac_download_saved, savedPath), Toast.LENGTH_SHORT).show()
+                val msg = context.getString(R.string.flac_download_saved, savedPath) +
+                    if (container != "flac") " (${ext.uppercase()})" else ""
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             }
             Result.success()
+        } catch (e: IOException) {
+            // Queda de conexão / timeout: retenta (com backoff do WorkManager) até um limite,
+            // em vez de falhar o download de vez no primeiro tropeço de rede.
+            if (runAttemptCount < MAX_NETWORK_ATTEMPTS) {
+                Result.retry()
+            } else {
+                showDownloadError(title)
+                Result.failure()
+            }
         } catch (e: Exception) {
-            deleteFile()
             showDownloadError(title)
             return@withContext Result.failure()
         } finally {
-            inputStream?.close()
             connection?.disconnect()
+            tmp.delete()
             safDirectoryManager.clearCache()
+        }
+    }
+
+    /** FLAC nativo: grava tags e capa sem mexer no áudio. Outros contêineres: copia como estão. */
+    private fun writeFinal(
+        tmp: File,
+        out: OutputStream,
+        container: String,
+        tags: FlacMetadataWriter.Tags,
+        cover: ByteArray?,
+    ) {
+        tmp.inputStream().buffered().use { input ->
+            if (container == "flac") {
+                FlacMetadataWriter.rewrite(input, out, tags, cover)
+            } else {
+                input.copyTo(out)
+            }
+        }
+    }
+
+    /** Capa em boa resolução (o YouTube Music aceita pedir o tamanho na URL). Falha = sem capa. */
+    private fun fetchCover(url: String?): ByteArray? {
+        if (url.isNullOrBlank() || !url.startsWith("http")) return null
+        val big = url.replace(Regex("=w\\d+-h\\d+[^/]*$"), "=w1200-h1200")
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(big).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8_000
+                readTimeout = 15_000
+            }
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
+            val bytes = conn.inputStream.use { it.readBytes() }
+            bytes.takeIf { it.size in 1..(8 * 1024 * 1024) && FlacMetadataWriter.imageMime(it) != null }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
         }
     }
 
@@ -237,5 +329,10 @@ class FlacDownloadWorker(
         } else {
             ForegroundInfo(title.hashCode(), notification)
         }
+    }
+
+    private companion object {
+        // Máximo de tentativas do worker em erro de rede antes de desistir.
+        const val MAX_NETWORK_ATTEMPTS = 5
     }
 }

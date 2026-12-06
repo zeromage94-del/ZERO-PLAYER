@@ -700,7 +700,9 @@ class DownloadUtil
         companion object {
             private const val TAG = "DownloadUtil"
             private const val DEFAULT_MAX_PARALLEL_DOWNLOADS = 3
-            private const val DEFAULT_MIN_RETRY_COUNT = 2
+            // Higher retry count so a flaky connection on a large FLAC is retried
+            // several times before the download is marked failed.
+            private const val DEFAULT_MIN_RETRY_COUNT = 5
             private const val MAX_IDLE_DOWNLOAD_CONNECTIONS = 12
             private const val MAX_DOWNLOAD_HTTP_REQUESTS = 24
             private const val DOWNLOAD_CONNECTION_KEEP_ALIVE_MINUTES = 5L

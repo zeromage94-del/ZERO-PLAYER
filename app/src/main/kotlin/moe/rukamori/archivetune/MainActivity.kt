@@ -8,6 +8,7 @@ package moe.rukamori.archivetune
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        enableHighRefreshRate()
         setupMainActivity(
             activity = this,
             splashScreen = splashScreen,
@@ -145,5 +147,28 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?, navController: NavHostController) {
         intentRouter.handleIntent(intent, navController)
+    }
+
+    /**
+     * Hint the system that the window may use the display's highest refresh rate
+     * (90/120 Hz). This only sets a *preferred* rate: Android's seamless refresh
+     * switching still drops it back down for static content, so battery and VRR
+     * policies are respected. It does not force a mode or change the audio clock.
+     */
+    private fun enableHighRefreshRate() {
+        try {
+            val display =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+            val modes = display?.supportedModes ?: return
+            val maxRate = modes.maxOfOrNull { it.refreshRate } ?: return
+            if (maxRate > 61f) {
+                // preferredRefreshRate is a seamless hint: the system can still drop
+                // to a lower rate for static content. We deliberately do NOT pin
+                // preferredDisplayModeId, which would force the rate and waste battery.
+                window.attributes = window.attributes.apply { preferredRefreshRate = maxRate }
+            }
+        } catch (_: Throwable) {
+            // Refresh-rate hints are best-effort; never let them block startup.
+        }
     }
 }

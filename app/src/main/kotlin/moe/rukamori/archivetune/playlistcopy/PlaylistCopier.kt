@@ -74,7 +74,11 @@ class PlaylistCopier internal constructor(
         val toYouTube = destination is PlaylistCopyDestination.NewYouTube || existingTarget?.playlist?.browseId != null
 
         onProgress(PlaylistCopyProgress(PlaylistCopyStage.READING))
-        val source = readSource(request.source, toYouTube, onProgress)
+        val source =
+            readSource(request.source, toYouTube, onProgress).let { read ->
+                val selected = request.selectedSongIds ?: return@let read
+                CopyMatchResult(read.matched.filter { it.songId in selected }, read.failed)
+            }
         val (uploadable, localFiles) = source.matched.partition { !toYouTube || !it.isLocalFile }
         val failed =
             source.failed +

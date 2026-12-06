@@ -36,17 +36,21 @@ internal fun MusicService.getOrResolveContentLength(
 
     val formatLength = if (isTargetMatchingFormat) storedFormat?.contentLength?.takeIf { it > 0L } else null
 
-    val resolved = formatLength
-        ?: runCatching {
+    val recordedLength =
+        runCatching {
             downloadCache
                 .getContentMetadata(targetKey)
                 .get(ContentMetadata.KEY_CONTENT_LENGTH, -1L)
         }.getOrNull()?.takeIf { it > 0L }
-        ?: runCatching {
-            playerCache
-                .getContentMetadata(targetKey)
-                .get(ContentMetadata.KEY_CONTENT_LENGTH, -1L)
-        }.getOrNull()?.takeIf { it > 0L }
+            ?: runCatching {
+                playerCache
+                    .getContentMetadata(targetKey)
+                    .get(ContentMetadata.KEY_CONTENT_LENGTH, -1L)
+            }.getOrNull()?.takeIf { it > 0L }
+
+    // O tamanho registrado pelo cache descreve os bytes realmente guardados; o formato do banco pode
+    // ter sido sobrescrito por outro pedido (download x streaming) e cortaria o arquivo no lugar errado.
+    val resolved = preferRecordedContentLength(formatLength, recordedLength)
 
     resolved?.takeIf { it > 0L }?.let { contentLengthCache[targetKey] = it }
     return resolved

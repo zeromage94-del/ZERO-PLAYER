@@ -46,6 +46,7 @@ internal fun PlaylistMenuContent(
     onShowRemoveDownloadDialog: () -> Unit,
     onSyncPlaylist: () -> Unit,
     onCopyPlaylist: () -> Unit,
+    onCopyToDownloads: (() -> Unit)? = null,
     onShowHidePlaylistDialog: () -> Unit,
     onShowDeletePlaylistDialog: () -> Unit,
     onUnhidePlaylist: () -> Unit,
@@ -110,6 +111,16 @@ internal fun PlaylistMenuContent(
                     context = context,
                     onShowRemoveDownloadDialog = onShowRemoveDownloadDialog,
                 )
+            }
+        }
+
+        if (onCopyToDownloads != null && songs.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            item {
+                PlaylistMenuCopyToDownloadsSection(onClick = onCopyToDownloads)
             }
         }
 
