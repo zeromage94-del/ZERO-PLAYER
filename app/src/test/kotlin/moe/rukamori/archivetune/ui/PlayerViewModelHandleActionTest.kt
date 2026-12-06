@@ -73,6 +73,7 @@ class PlayerViewModelHandleActionTest {
         every { playerConnection.queueWindows } returns queueWindowsFlow
         every { playerConnection.currentWindowIndex } returns currentWindowIndexFlow
         every { playerConnection.queueTitle } returns MutableStateFlow<String?>(null)
+        every { playerConnection.queueOriginRoute } returns MutableStateFlow<String?>(null)
         
         val metadataFlow = MutableStateFlow<MediaMetadata?>(
             MediaMetadata(

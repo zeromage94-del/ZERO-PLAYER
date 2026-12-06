@@ -39,10 +39,20 @@ class AppendShuffleOrderTest {
     }
 
     @Test
-    fun theExistingPlayOrderIsKeptAndTheNewSongsPlayLast() {
-        val order = buildAppendShuffleOrder(timeline(listOf(2, 0, 3, 1)), addedCount = 2)!!
+    fun whatAlreadyPlayedStaysAndTheRestIsReshuffledWithTheNewSongs() {
+        // Contrato atual: o que já tocou (até a faixa atual) fica no lugar; o restante da fila
+        // e as faixas novas são embaralhados juntos, para as novas não ficarem sempre no fim.
+        val order = buildAppendShuffleOrder(
+            timeline(listOf(2, 0, 3, 1)),
+            addedCount = 2,
+            currentWindowIndex = 0,
+            randomSeed = 42L,
+        )!!
+        val played = playOrderOf(order)
 
-        assertEquals(listOf(2, 0, 3, 1, 4, 5), playOrderOf(order))
+        assertEquals(listOf(2, 0), played.take(2))
+        assertEquals(setOf(1, 3, 4, 5), played.drop(2).toSet())
+        assertEquals(6, played.size)
     }
 
     @Test

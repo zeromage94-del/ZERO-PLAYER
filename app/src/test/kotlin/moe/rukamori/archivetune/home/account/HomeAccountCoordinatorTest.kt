@@ -18,6 +18,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import moe.rukamori.archivetune.app.init.SplashGate
 import moe.rukamori.archivetune.auth.SwitchSavedYouTubeAccountUseCase
 import moe.rukamori.archivetune.constants.InnerTubeCookieKey
 import moe.rukamori.archivetune.constants.YtmSyncKey
@@ -47,6 +48,8 @@ class HomeAccountCoordinatorTest {
 
     @Before
     fun setUp() {
+        // A primeira leitura espera a abertura (até 5 s) — mais que o limite do teste. Libera já.
+        SplashGate.skip()
         mockkObject(YouTube)
         mockkStatic("moe.rukamori.archivetune.utils.DataStoreKt")
 

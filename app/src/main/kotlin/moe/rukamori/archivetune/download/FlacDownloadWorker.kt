@@ -66,11 +66,7 @@ class FlacDownloadWorker(
         val quality =
             context.dataStore.getAsync(FlacDownloadQualityKey, FlacQuality.HI_RES.name).toEnum(FlacQuality.HI_RES)
 
-        val streamUrl = entryPoint.losslessStreamResolver().resolve(song, quality)
-        if (streamUrl == null) {
-            showDownloadError(title)
-            return@withContext Result.failure()
-        }
+        val requestedBits = if (quality == FlacQuality.CD) 16 else 24
 
         val fileName = "${sanitizeFileName(title)}.flac"
         var outputStream: OutputStream? = null
@@ -82,10 +78,20 @@ class FlacDownloadWorker(
             val albumDir = safDirectoryManager.getOrCreateAlbumDirectory(treeUri, artist, album)
                 ?: return@withContext Result.failure()
 
-            val existingFile = albumDir.findFile(fileName)
-            if (existingFile != null && existingFile.exists()) {
-                entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                return@withContext Result.success()
+            // Antes de baixar: já existe a mesma faixa (mesmo com outro nome/acento/feat.) e saudável?
+            val names = albumDir.listFiles().mapNotNull { it.name }
+            val match = LibraryCheck.findExisting(title, names)?.let { albumDir.findFile(it) }
+            if (match != null && match.exists()) {
+                val header = readHeader { context.contentResolver.openInputStream(match.uri) }
+                val info = LibraryCheck.parseStreamInfo(header)
+                if (LibraryCheck.isHealthy(match.length(), header) &&
+                    LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
+                ) {
+                    entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
+                    return@withContext Result.success()
+                }
+                // Arquivo quebrado ou de qualidade menor que a pedida: substitui.
+                match.delete()
             }
 
             val file = albumDir.createFile("audio/flac", fileName) ?: return@withContext Result.failure()
@@ -101,9 +107,18 @@ class FlacDownloadWorker(
                 albumDir.mkdirs()
             }
             val file = File(albumDir, fileName)
-            if (file.exists()) {
-                entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
-                return@withContext Result.success()
+            val names = albumDir.list()?.toList().orEmpty()
+            val match = LibraryCheck.findExisting(title, names)?.let { File(albumDir, it) }
+            if (match != null && match.exists()) {
+                val header = readHeader { match.inputStream() }
+                val info = LibraryCheck.parseStreamInfo(header)
+                if (LibraryCheck.isHealthy(match.length(), header) &&
+                    LibraryCheck.existingIsAdequate(info, requestedBits, 44100)
+                ) {
+                    entryPoint.database().update(song.song.copy(dateDownload = LocalDateTime.now()))
+                    return@withContext Result.success()
+                }
+                match.delete()
             }
             file.createNewFile()
             deleteFile = { file.delete() }
@@ -112,6 +127,15 @@ class FlacDownloadWorker(
         }
 
         if (outputStream == null) {
+            return@withContext Result.failure()
+        }
+
+        // Só agora consulta a fonte: evita ir à rede quando a faixa já está na biblioteca.
+        val streamUrl = entryPoint.losslessStreamResolver().resolve(song, quality)
+        if (streamUrl == null) {
+            outputStream.close()
+            deleteFile()
+            showDownloadError(title)
             return@withContext Result.failure()
         }
 
@@ -150,6 +174,22 @@ class FlacDownloadWorker(
             safDirectoryManager.clearCache()
         }
     }
+
+    private fun readHeader(open: () -> InputStream?): ByteArray =
+        try {
+            open()?.use { input ->
+                val buf = ByteArray(42)
+                var read = 0
+                while (read < buf.size) {
+                    val n = input.read(buf, read, buf.size - read)
+                    if (n <= 0) break
+                    read += n
+                }
+                buf.copyOf(read)
+            } ?: ByteArray(0)
+        } catch (_: Exception) {
+            ByteArray(0)
+        }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

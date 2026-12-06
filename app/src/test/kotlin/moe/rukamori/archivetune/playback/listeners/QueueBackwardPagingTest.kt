@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import io.mockk.Runs
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -31,6 +32,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import moe.rukamori.archivetune.constants.HideExplicitKey
 import moe.rukamori.archivetune.constants.HideVideoKey
+import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.listeners.MusicServicePlayerListeners
@@ -75,6 +77,11 @@ class QueueBackwardPagingTest {
                 every { currentQueue } answers { this@QueueBackwardPagingTest.currentQueue }
                 every { isInitializingQueue } returns false
                 every { dataStore } returns mockk<DataStore<Preferences>>(relaxed = true)
+                every { database } returns
+                    mockk<MusicDatabase>(relaxed = true).also { db ->
+                        coEvery { db.getBlockedArtistIds() } returns emptyList()
+                        coEvery { db.getBlockedArtistNames() } returns emptyList()
+                    }
                 every { setPreviousQueueLoading(any()) } just Runs
             }
         currentQueue = FakeSpotifyQueue(mutableListOf())

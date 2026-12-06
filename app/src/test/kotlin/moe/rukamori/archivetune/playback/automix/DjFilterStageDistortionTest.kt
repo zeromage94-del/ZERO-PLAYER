@@ -20,10 +20,15 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import moe.rukamori.archivetune.testing.NativeDsp
 import moe.rukamori.archivetune.audiodsp.DjFilterAudioProcessor
 
 class DjFilterStageDistortionTest {
+    @Before
+    fun requireNativeDsp() = NativeDsp.assumeAvailable()
+
 
     private val sampleRate = 48_000
 

@@ -15,7 +15,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import moe.rukamori.archivetune.testing.NativeDsp
 import moe.rukamori.archivetune.audiodsp.DjFilterAudioProcessor
 
 /**
@@ -30,6 +32,9 @@ import moe.rukamori.archivetune.audiodsp.DjFilterAudioProcessor
  *    left, so putShort and putFloat could write in the wrong order.
  */
 class DjFilterInt16ClampTest {
+    @Before
+    fun requireNativeDsp() = NativeDsp.assumeAvailable()
+
 
     private val sampleRate = 48_000
 

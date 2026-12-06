@@ -8,10 +8,15 @@ import moe.rukamori.archivetune.audiodsp.DjFilterAudioProcessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import moe.rukamori.archivetune.testing.NativeDsp
 
 @OptIn(UnstableApi::class)
 class SkipSilenceRegressionTest {
+    @Before
+    fun requireNativeDsp() = NativeDsp.assumeAvailable()
+
 
     @Test
     fun chain_hasNoDuplicatedProcessors() {
